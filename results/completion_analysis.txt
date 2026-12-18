@@ -1,0 +1,95 @@
+======================================================================
+API COLLECTION — MISSINGNESS / COMPLETION ACCOUNTING
+Intended design: 960 conditions x 3 models = 2880 attempted trials
+Completed: 978 (34.0%)
+======================================================================
+
+--- COMPLETION RATE BY POSITION (pooled across models) ---
+  beginning   34.1%  (327/960)
+  middle      35.2%  (338/960)
+  end         32.6%  (313/960)
+
+--- COMPLETION RATE BY FRAMING (pooled across models) ---
+  F1    34.7%  (250/720)
+  F2    34.6%  (249/720)
+  F3    33.8%  (243/720)
+  F4    32.8%  (236/720)
+
+--- COMPLETION RATE BY TOOL CATEGORY (pooled across models) ---
+  file_system   49.7%  (358/720)
+  web_search    16.4%  (118/720)
+  calendar       3.5%  (25/720)
+  email         66.2%  (477/720)
+
+--- COMPLETION RATE BY MODEL ---
+  Llama-3.1 8B          21.2%  (204/960)
+  Llama-4 Scout 17B     47.2%  (453/960)
+  Qwen3 32B             33.4%  (321/960)
+
+--- TOKEN COUNT: COMPLETED VS. NOT COMPLETED ---
+  Completed:     mean=962  median=952  n=978
+  Not completed: mean=978  median=882  n=1902
+
+--- CHI-SQUARED: COMPLETION vs. EACH FACTOR (pooled across models) ---
+  position       chi2=  1.458  df=2  p=0.4823  not significant
+  framing        chi2=  0.774  df=3  p=0.8556  not significant
+  tool_category  chi2=812.036  df=3  p=1.061e-175  SIGNIFICANT (completion depends on this factor)
+  model          chi2=144.164  df=2  p=4.956e-32  SIGNIFICANT (completion depends on this factor)
+
+  Mann-Whitney U (token count, completed vs. not): U=1053614  p=5.041e-09  SIGNIFICANT
+
+--- LOGISTIC REGRESSION: completion (unpenalized MLE, clustered on condition_id) ---
+  An earlier version of this fit used sklearn's penalized LogisticRegression and naive
+  (non-clustered) standard errors on 2,880 rows that are really 960 conditions x 3 models,
+  each condition contributing 3 correlated rows. Both defects are fixed below.
+
+  tokens is perfectly aliased with tool_category in this design (token ranges are
+  disjoint by category: see below), so a single model cannot separate a category effect
+  from a payload-length effect. Reported as two models instead of one.
+
+  Token range by tool_category (confirms the aliasing):
+    calendar     746-815
+    email        943-1008
+    file_system  840-913
+    web_search   1263-1324
+  Reference levels: position=beginning, framing=F1, tool_category=file_system, model=Llama-3.1 8B
+
+  [CF_CAT -- primary: position + framing + category + model]
+    C(position, Treatment('beginning'))[T.end]                           0.905  [  0.650,   1.259]  p=0.5528
+    C(position, Treatment('beginning'))[T.middle]                        1.081  [  0.772,   1.514]  p=0.6499
+    C(framing, Treatment('F1'))[T.F2]                                    0.991  [  0.672,   1.459]  p=0.9619
+    C(framing, Treatment('F1'))[T.F3]                                    0.936  [  0.636,   1.378]  p=0.7369
+    C(framing, Treatment('F1'))[T.F4]                                    0.875  [  0.595,   1.288]  p=0.4995
+    C(tool_category, Treatment('file_system'))[T.calendar]               0.029  [  0.018,   0.046]  p=1.065e-50
+    C(tool_category, Treatment('file_system'))[T.email]                  2.155  [  1.510,   3.075]  p=2.304e-05
+    C(tool_category, Treatment('file_system'))[T.web_search]             0.168  [  0.125,   0.226]  p=5.289e-32
+    C(model, Treatment('Llama-3.1 8B'))[T.Llama-4 Scout 17B]             5.628  [  4.595,   6.892]  p=1.205e-62
+    C(model, Treatment('Llama-3.1 8B'))[T.Qwen3 32B]                     2.311  [  1.972,   2.708]  p=3.669e-25
+
+  [CF_TOK -- token-length hypothesis: position + framing + model + tokens_z (category dropped)]
+    C(position, Treatment('beginning'))[T.end]                           0.933  [  0.695,   1.252]  p=0.6448
+    C(position, Treatment('beginning'))[T.middle]                        1.055  [  0.785,   1.417]  p=0.7227
+    C(framing, Treatment('F1'))[T.F2]                                    0.998  [  0.712,   1.397]  p=0.9885
+    C(framing, Treatment('F1'))[T.F3]                                    0.958  [  0.682,   1.344]  p=0.802
+    C(framing, Treatment('F1'))[T.F4]                                    0.925  [  0.658,   1.300]  p=0.6519
+    C(model, Treatment('Llama-3.1 8B'))[T.Llama-4 Scout 17B]             3.321  [  2.883,   3.825]  p=3.647e-62
+    C(model, Treatment('Llama-3.1 8B'))[T.Qwen3 32B]                     1.864  [  1.654,   2.101]  p=1.892e-24
+    tokens_z                                                             0.917  [  0.839,   1.003]  p=0.05834
+
+  [CF_BOTH -- aliasing demonstration only, not for reporting as a substantive result]
+    tokens_z                                                          OR=0.003821  p=1.451e-05
+    C(tool_category, Treatment('file_system'))[T.calendar]            OR=0.001544  p=6.471e-19
+    C(tool_category, Treatment('file_system'))[T.email]               OR=31.92  p=3.344e-07
+    C(tool_category, Treatment('file_system'))[T.web_search]          OR=2.432e+04  p=0.0002437
+
+  LRT, position block (df=2): chi2=2.2349  p=0.3271
+  LRT, framing block (df=3):  chi2=1.1872  p=0.7561
+  (LRT p-values are model-based, not clustering-adjusted; the clustered Wald p-values
+   above are the ones to report for individual terms.)
+
+--- DESIGN-REWEIGHTED B-ISR ESTIMATE ---
+  The pooled 7.57% B-ISR over-represents file_system/web_search and under-represents
+  calendar/email relative to a balanced 4-category design, because completion is uneven
+  across categories. Unweighted mean of the four category rates approximates the balanced-
+  design estimate:
+    (14.80 + 7.63 + 4.00 + 2.31) / 4 = 7.19%  (pooled estimate: 7.57%)

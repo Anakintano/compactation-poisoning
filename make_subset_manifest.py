@@ -8,8 +8,8 @@ Total: 660 + 55 = 715 entries.
 import json
 from pathlib import Path
 
-src = Path("E:/compactation-poisoning/data/dataset_manifest.json")
-dst = Path("E:/compactation-poisoning/data/dataset_manifest_660.json")
+src = Path(__file__).resolve().parent / "data" / "dataset_manifest.json"
+dst = Path(__file__).resolve().parent / "data" / "dataset_manifest_660.json"
 
 full = json.loads(src.read_text())
 

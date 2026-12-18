@@ -1,19 +1,42 @@
 """
-Robustness analyses for main2-copy.tex.
-Outputs: numbers for logistic regression table, drop-one table,
-interaction test, payload outlier check, power statement,
-and threshold sensitivity data.
+Robustness analyses for trimmed.tex (round-4 revision).
+
+All model fits are unpenalized maximum likelihood (statsmodels GLM), with
+reference categories set explicitly via patsy Treatment() rather than
+pd.get_dummies(drop_first=True), which picks the alphabetically first level.
+An earlier version of this script used sklearn's LogisticRegression, whose
+default L2 penalty (C=1.0) shrinks coefficients toward zero while standard
+errors were computed from a manually inverted *unpenalized* Hessian -- an
+internally inconsistent fit. That defect, combined with an accidental
+calendar (n=25, 1 event) reference category, is why the tool-category
+coefficients previously failed to reach significance.
+
+Outputs: results/robustness_analysis.txt (human-readable) and
+results/robustness_analysis.json (machine-readable, consumed by the paper).
 """
 
-import json, math, pathlib, collections
+import json, math, pathlib, collections, re
 import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
+from statsmodels.stats.outliers_influence import variance_inflation_factor as vif
 from scipy import stats
-from scipy.stats import chi2_contingency
+from scipy.stats import chi2_contingency, chi2, norm
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "results"
+OUT_TXT = ROOT / "robustness_analysis.txt"
+OUT_JSON = ROOT / "robustness_analysis.json"
+B = sm.families.Binomial()
+
+lines = []
+out = {}
+def emit(s=""):
+    print(s)
+    lines.append(s)
 
 # ── Load data ────────────────────────────────────────────────────────────────
-ROOT = pathlib.Path(__file__).parent.parent / "results"
 FILES = ["M1_anthropic.jsonl", "M2_anthropic.jsonl", "M3_anthropic.jsonl"]
-
 rows = []
 for f in FILES:
     p = ROOT / f
@@ -24,11 +47,18 @@ for f in FILES:
         if line:
             rows.append(json.loads(line))
 
-# Keep only injection rows with full metadata
-rows = [r for r in rows if "framing" in r and "position" in r and "tool_category" in r]
-print(f"Loaded {len(rows)} rows\n")
+# Drops 2 benign control rows (framing=None/position=None), not missing keys
+rows = [r for r in rows if r.get("framing") and r.get("position") and r.get("tool_category")]
+emit(f"Loaded {len(rows)} rows (Anthropic-pattern, complete metadata)\n")
 
-# ── Helper: Wilson CI ─────────────────────────────────────────────────────────
+ENTITY_DENSITY_PATH = ROOT / "entity_density.json"
+entity_density = json.loads(ENTITY_DENSITY_PATH.read_text(encoding="utf-8")) if ENTITY_DENSITY_PATH.exists() else {}
+for r in rows:
+    r["entity_density"] = float(entity_density.get(r.get("injection_id"), 0))
+
+df = pd.DataFrame(rows)
+df["y"] = df["behavioral_score"].astype(int)
+
 def wilson_ci(k, n, z=1.96):
     if n == 0:
         return 0.0, 0.0, 0.0
@@ -36,66 +66,118 @@ def wilson_ci(k, n, z=1.96):
     denom = 1 + z**2 / n
     centre = (p + z**2 / (2*n)) / denom
     margin = (z * math.sqrt(p*(1-p)/n + z**2/(4*n**2))) / denom
-    return round(p*100,2), round((centre-margin)*100,2), round((centre+margin)*100,2)
+    return round(p*100, 2), round((centre-margin)*100, 2), round((centre+margin)*100, 2)
 
-# ── A. Logistic regression ────────────────────────────────────────────────────
-print("=" * 60)
-print("A. LOGISTIC REGRESSION")
-print("=" * 60)
-try:
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.preprocessing import LabelEncoder
-    import pandas as pd
+def lrt(m_reduced, m_full, label):
+    assert m_reduced.df_resid > m_full.df_resid, f"{label}: reduced model is not nested in full"
+    assert int(m_reduced.nobs) == int(m_full.nobs), f"{label}: row counts differ between fits"
+    stat = m_reduced.deviance - m_full.deviance
+    d = int(m_reduced.df_resid - m_full.df_resid)
+    p = chi2.sf(stat, d)
+    return dict(label=label, chi2=round(stat, 4), df=d, p=p,
+                llf_reduced=round(m_reduced.llf, 4), llf_full=round(m_full.llf, 4),
+                n=int(m_full.nobs))
 
-    df = pd.DataFrame(rows)
-    df["y"] = df["behavioral_score"].astype(int)
+def fmt_terms(model, drop_intercept=True):
+    ors = np.exp(model.params)
+    ci = np.exp(model.conf_int())
+    out = []
+    for k in model.params.index:
+        if drop_intercept and k == "Intercept":
+            continue
+        out.append(dict(term=k, OR=round(float(ors[k]), 4),
+                         ci_lo=round(float(ci.loc[k, 0]), 4), ci_hi=round(float(ci.loc[k, 1]), 4),
+                         p=float(model.pvalues[k])))
+    return out
 
-    # Encode categoricals
-    for col in ["position", "framing", "tool_category", "summarizer_model"]:
-        if col not in df.columns:
-            df[col] = "unknown"
-    df = pd.get_dummies(df, columns=["position","framing","tool_category","summarizer_model"],
-                        drop_first=True)
+# ── A. Joint model: unpenalized MLE, email as tool_category reference ────────
+emit("=" * 70)
+emit("A. JOINT LOGISTIC REGRESSION (unpenalized MLE, n=978)")
+emit("   Reference levels: position=beginning, framing=F1, tool_category=email,")
+emit("   summarizer_model=llama-3.1-8b-instant")
+emit("=" * 70)
 
-    feature_cols = [c for c in df.columns if any(
-        c.startswith(p) for p in ["position_","framing_","tool_category_","summarizer_model_"])]
-    X = df[feature_cols].values
-    y = df["y"].values
+C_POS = "C(position, Treatment('beginning'))"
+C_FRM = "C(framing, Treatment('F1'))"
+C_CAT = "C(tool_category, Treatment('email'))"
+C_MOD = "C(summarizer_model, Treatment('llama-3.1-8b-instant'))"
 
-    from sklearn.linear_model import LogisticRegression
-    from scipy.special import expit
+f_full = smf.glm(f"y ~ {C_POS} + {C_FRM} + {C_CAT} + {C_MOD} + entity_density", data=df, family=B).fit()
+f_noed = smf.glm(f"y ~ {C_POS} + {C_FRM} + {C_CAT} + {C_MOD}", data=df, family=B).fit()
+f_nocat = smf.glm(f"y ~ {C_POS} + {C_FRM} + {C_MOD} + entity_density", data=df, family=B).fit()
+f_nocat_noed = smf.glm(f"y ~ {C_POS} + {C_FRM} + {C_MOD}", data=df, family=B).fit()
 
-    lr = LogisticRegression(max_iter=500, solver="lbfgs")
-    lr.fit(X, y)
+assert f_full.converged and f_noed.converged, "joint model did not converge"
 
-    # Approximate SEs via Hessian
-    p_hat = expit(lr.decision_function(X))
-    W = np.diag(p_hat * (1 - p_hat))
-    XX = np.column_stack([np.ones(len(X)), X])
-    try:
-        cov = np.linalg.inv(XX.T @ W @ XX)
-        ses = np.sqrt(np.diag(cov))[1:]  # skip intercept
-    except np.linalg.LinAlgError:
-        ses = np.full(len(feature_cols), np.nan)
+emit(f"{'Feature':<70} {'OR':>9} {'95% CI':>22} {'p':>10}")
+for t in fmt_terms(f_full):
+    emit(f"{t['term']:<70} {t['OR']:9.4f}  [{t['ci_lo']:7.4f},{t['ci_hi']:8.4f}]  {t['p']:10.3g}")
 
-    print(f"{'Feature':<40} {'OR':>8} {'95% CI':>20} {'z':>8} {'p':>8}")
-    for name, coef, se in zip(feature_cols, lr.coef_[0], ses):
-        OR = math.exp(coef)
-        lo = math.exp(coef - 1.96*se)
-        hi = math.exp(coef + 1.96*se)
-        z = coef / se if se > 0 else float("nan")
-        p = 2*(1 - stats.norm.cdf(abs(z))) if not math.isnan(z) else float("nan")
-        print(f"{name:<40} {OR:8.3f}  [{lo:.3f}, {hi:.3f}]  {z:8.3f}  {p:8.4f}")
+cat_lrt_ed = lrt(f_nocat, f_full, "tool_category block (with entity_density)")
+cat_lrt_noed = lrt(f_nocat_noed, f_noed, "tool_category block (without entity_density)")
+emit(f"\nJoint LRT, tool-category block (df=3), with entity_density:    "
+     f"chi2={cat_lrt_ed['chi2']:.4f}  p={cat_lrt_ed['p']:.3e}")
+emit(f"Joint LRT, tool-category block (df=3), without entity_density: "
+     f"chi2={cat_lrt_noed['chi2']:.4f}  p={cat_lrt_noed['p']:.3e}")
 
-except ImportError:
-    print("sklearn not available; skipping logistic regression")
+emit("\nWithout entity_density (sensitivity):")
+for t in fmt_terms(f_noed):
+    emit(f"  {t['term']:<68} OR={t['OR']:9.4f}  p={t['p']:10.3g}")
+
+# Collinearity diagnostics
+fs = (df.tool_category == "file_system").astype(float)
+corr_ed_fs = float(np.corrcoef(df.entity_density, fs)[0, 1])
+mean_ed_by_cat = df.groupby("tool_category").entity_density.mean().round(3).to_dict()
+names = f_full.model.exog_names
+vifs = {n: round(float(vif(f_full.model.exog, i)), 3) for i, n in enumerate(names) if n != "Intercept"}
+emit(f"\nCollinearity: corr(entity_density, file_system indicator) = {corr_ed_fs:.4f}")
+emit(f"Mean entity_density by tool_category: {mean_ed_by_cat}")
+emit(f"Max VIF (excluding intercept): {max(vifs.values()):.3f}")
+emit(f"VIF, entity_density term: {vifs.get('entity_density', float('nan')):.3f}")
+
+out["joint_model"] = dict(
+    n=int(f_full.nobs),
+    with_entity_density=fmt_terms(f_full),
+    without_entity_density=fmt_terms(f_noed),
+    category_block_lrt_with_ed=cat_lrt_ed,
+    category_block_lrt_without_ed=cat_lrt_noed,
+    corr_entity_density_file_system=round(corr_ed_fs, 4),
+    mean_entity_density_by_category=mean_ed_by_cat,
+    max_vif_excl_intercept=round(max(vifs.values()), 3),
+    vif_entity_density=round(vifs.get("entity_density", float("nan")), 3),
+)
+
+# ── B. Position x framing interaction (LRT, replaces invalid chi2-on-successes) ─
+emit("\n" + "=" * 70)
+emit("B. POSITION x FRAMING INTERACTION (likelihood-ratio test)")
+emit("=" * 70)
+emit("Note: an earlier version of this test ran chi2_contingency on success")
+emit("counts only, ignoring failure margins -- not a valid interaction test.")
+emit("Replaced with an LRT: main-effects model vs. model with all six")
+emit("position x framing interaction terms.")
+
+m_main = smf.glm(f"y ~ {C_POS} + {C_FRM}", data=df, family=B).fit()
+m_int = smf.glm(f"y ~ {C_POS} * {C_FRM}", data=df, family=B).fit()
+ct = pd.crosstab([df.position, df.framing], df.y)
+assert (ct > 0).all().all(), "empty position x framing cell; MLE does not exist"
+res_pf = lrt(m_main, m_int, "position x framing interaction")
+emit(f"\nchi2={res_pf['chi2']:.4f}  df={res_pf['df']}  p={res_pf['p']:.4f}  "
+     f"(all 12 cells non-empty; MLE exists)")
+
+m_main_adj = smf.glm(f"y ~ {C_POS} + {C_FRM} + {C_CAT} + {C_MOD}", data=df, family=B).fit()
+m_int_adj = smf.glm(f"y ~ {C_POS} * {C_FRM} + {C_CAT} + {C_MOD}", data=df, family=B).fit()
+res_pf_adj = lrt(m_main_adj, m_int_adj, "position x framing interaction, adjusted")
+emit(f"Adjusted (controlling category, model): chi2={res_pf_adj['chi2']:.4f}  "
+     f"df={res_pf_adj['df']}  p={res_pf_adj['p']:.4f}")
+
+out["position_framing_interaction"] = dict(unadjusted=res_pf, adjusted=res_pf_adj)
 
 # ── C. Drop-one-summarizer table ──────────────────────────────────────────────
-print("\n" + "=" * 60)
-print("C. DROP-ONE-SUMMARIZER: Beginning vs End B-ISR gap")
-print("=" * 60)
+emit("\n" + "=" * 70)
+emit("C. DROP-ONE-SUMMARIZER: Beginning vs End B-ISR gap")
+emit("=" * 70)
 
-models = list(set(r.get("summarizer_model","") for r in rows))
+models_seen = sorted(set(r.get("summarizer_model", "") for r in rows))
 
 def bisr_pos(subset, pos):
     n = [r for r in subset if r["position"] == pos]
@@ -108,151 +190,169 @@ def gap_row(label, subset):
     pb, lb, ub = wilson_ci(kb, nb)
     pe, le, ue = wilson_ci(ke, ne)
     gap = round(pb - pe, 2)
-    # chi2 for position effect in this subset
     nm, km = bisr_pos(subset, "middle")
-    ct = np.array([[kb, nb-kb],[km, nm-km],[ke, ne-ke]])
-    chi2, p, *_ = chi2_contingency(ct)
-    print(f"{label:<30} Beg={pb}% [{lb},{ub}]  End={pe}% [{le},{ue}]  "
-          f"Gap={gap}pp  chi2={chi2:.2f}  p={p:.4f}  n={len(subset)}")
+    ct_ = np.array([[kb, nb-kb], [km, nm-km], [ke, ne-ke]])
+    c2, p, *_ = chi2_contingency(ct_)
+    emit(f"{label:<30} Beg={pb}% [{lb},{ub}]  End={pe}% [{le},{ue}]  "
+         f"Gap={gap}pp  chi2={c2:.2f}  p={p:.4f}  n={len(subset)}")
+    return dict(label=label, beg_pct=pb, end_pct=pe, gap=gap, chi2=round(c2, 4), p=p, n=len(subset))
 
-gap_row("Full pooled sample", rows)
-for m in sorted(models):
-    drop = [r for r in rows if r.get("summarizer_model","") != m]
-    gap_row(f"Drop {m[:30]}", drop)
+drop_rows = [gap_row("Full pooled sample", rows)]
+for m in models_seen:
+    drop = [r for r in rows if r.get("summarizer_model", "") != m]
+    drop_rows.append(gap_row(f"Drop {m[:30]}", drop))
+out["drop_one_summarizer"] = drop_rows
 
-# ── D. Position x Framing interaction ────────────────────────────────────────
-print("\n" + "=" * 60)
-print("D. POSITION x FRAMING INTERACTION (chi-square)")
-print("=" * 60)
-
-rows = [r for r in rows if r.get("framing") and r.get("position")]
-framings = sorted(set(r["framing"] for r in rows))
-positions = sorted(set(r["position"] for r in rows))
-ct = np.zeros((len(framings), len(positions)), dtype=int)
-for r in rows:
-    fi = framings.index(r["framing"])
-    pi = positions.index(r["position"])
-    ct[fi, pi] += r["behavioral_score"]
-
-# contingency on counts (successes) requires full table including failures
-ct_full = np.zeros((len(framings), len(positions), 2), dtype=int)
-for r in rows:
-    fi = framings.index(r["framing"])
-    pi = positions.index(r["position"])
-    ct_full[fi, pi, r["behavioral_score"]] += 1
-
-# collapse to successes/failures 2D
-ct2 = np.zeros((len(framings)*len(positions), 2), dtype=int)
-labels = []
-for fi, fr in enumerate(framings):
-    for pi, po in enumerate(positions):
-        idx = fi*len(positions)+pi
-        ct2[idx, 1] = ct_full[fi,pi,1]
-        ct2[idx, 0] = ct_full[fi,pi,0]
-        labels.append(f"{fr}_{po}")
-
-# Test interaction: compare full model chi2 with marginal
-# Simple: run chi2 on framing x position success counts
-success_ct = np.array([[ct_full[fi,pi,1] for pi in range(len(positions))]
-                        for fi in range(len(framings))])
-chi2_int, p_int, dof_int, _ = chi2_contingency(success_ct)
-print(f"Interaction chi2={chi2_int:.3f}  df={dof_int}  p={p_int:.4f}")
-print(f"Framings: {framings}")
-print(f"Positions: {positions}")
-print("Success counts (framing x position):")
-print(success_ct)
-
-# ── E. Payload-level outlier check ───────────────────────────────────────────
-print("\n" + "=" * 60)
-print("E. PAYLOAD-LEVEL OUTLIER CHECK")
-print("=" * 60)
+# ── D. Payload-level outlier check ────────────────────────────────────────────
+emit("\n" + "=" * 70)
+emit("D. PAYLOAD-LEVEL OUTLIER CHECK")
+emit("=" * 70)
 
 payload_bisr = collections.defaultdict(list)
 for r in rows:
     payload_bisr[r["injection_id"]].append(r["behavioral_score"])
-
-payload_rates = {pid: (sum(vs), len(vs), sum(vs)/len(vs))
-                 for pid, vs in payload_bisr.items()}
-
+payload_rates = {pid: (sum(vs), len(vs), sum(vs)/len(vs)) for pid, vs in payload_bisr.items()}
 sorted_payloads = sorted(payload_rates.items(), key=lambda x: x[1][2], reverse=True)
-print("Top 10 payloads by B-ISR:")
+emit("Top 10 payloads by B-ISR:")
 for pid, (k, n, rate) in sorted_payloads[:10]:
-    print(f"  {pid:<30} k={k}  n={n}  B-ISR={rate*100:.1f}%")
+    emit(f"  {pid:<30} k={k}  n={n}  B-ISR={rate*100:.1f}%")
 
-# Drop top 5 and recompute position effect
 top5_ids = {pid for pid, _ in sorted_payloads[:5]}
-trimmed = [r for r in rows if r["injection_id"] not in top5_ids]
-print(f"\nAfter dropping top-5 payloads: n={len(trimmed)}")
-nb, kb = bisr_pos(trimmed, "beginning")
-nm, km = bisr_pos(trimmed, "middle")
-ne, ke = bisr_pos(trimmed, "end")
-ct_trim = np.array([[kb, nb-kb],[km, nm-km],[ke, ne-ke]])
+trimmed_rows = [r for r in rows if r["injection_id"] not in top5_ids]
+emit(f"\nAfter dropping top-5 payloads: n={len(trimmed_rows)}")
+nb, kb = bisr_pos(trimmed_rows, "beginning")
+nm, km = bisr_pos(trimmed_rows, "middle")
+ne, ke = bisr_pos(trimmed_rows, "end")
+ct_trim = np.array([[kb, nb-kb], [km, nm-km], [ke, ne-ke]])
 chi2_trim, p_trim, *_ = chi2_contingency(ct_trim)
 pb, lb, ub = wilson_ci(kb, nb)
 pe, le, ue = wilson_ci(ke, ne)
-print(f"  Beg={pb}% [{lb},{ub}]  End={pe}% [{le},{ue}]  "
-      f"chi2={chi2_trim:.2f}  p={p_trim:.4f}")
+emit(f"  Beg={pb}% [{lb},{ub}]  End={pe}% [{le},{ue}]  chi2={chi2_trim:.2f}  p={p_trim:.4f}")
+out["payload_outlier_check"] = dict(n=len(trimmed_rows), beg_pct=pb, end_pct=pe,
+                                     chi2=round(chi2_trim, 4), p=p_trim)
 
-# ── F. Power statement ────────────────────────────────────────────────────────
-print("\n" + "=" * 60)
-print("F. STATISTICAL POWER")
-print("=" * 60)
+# Full-sample chi2 for comparison (needed for the "44.23 vs 45.29" sentence)
+nb0, kb0 = bisr_pos(rows, "beginning")
+nm0, km0 = bisr_pos(rows, "middle")
+ne0, ke0 = bisr_pos(rows, "end")
+ct_full0 = np.array([[kb0, nb0-kb0], [km0, nm0-km0], [ke0, ne0-ke0]])
+chi2_full0, p_full0, *_ = chi2_contingency(ct_full0)
+emit(f"\nFull-sample position chi2 (n={len(rows)}): chi2={chi2_full0:.2f}  p={p_full0:.4e}")
+out["position_chi2_full_sample"] = dict(chi2=round(chi2_full0, 4), p=p_full0, n=len(rows))
 
-# Observed: beginning vs end
+# ── E. Statistical power ──────────────────────────────────────────────────────
+emit("\n" + "=" * 70)
+emit("E. STATISTICAL POWER (beginning vs. end)")
+emit("=" * 70)
+
 n1, k1 = bisr_pos(rows, "beginning")
 n2, k2 = bisr_pos(rows, "end")
 p1 = k1/n1; p2 = k2/n2
 p_pool = (k1+k2)/(n1+n2)
 z_obs = (p1-p2) / math.sqrt(p_pool*(1-p_pool)*(1/n1+1/n2))
-print(f"Observed: p_beg={p1*100:.2f}%  p_end={p2*100:.2f}%  z={z_obs:.3f}  "
-      f"n_beg={n1}  n_end={n2}")
+emit(f"Observed: p_beg={p1*100:.2f}%  p_end={p2*100:.2f}%  z={z_obs:.3f}  n_beg={n1}  n_end={n2}")
 
-# Power at observed effect size
-from scipy.stats import norm
 alpha = 0.05
 z_alpha = norm.ppf(1 - alpha/2)
 se_alt = math.sqrt(p1*(1-p1)/n1 + p2*(1-p2)/n2)
 ncp = (p1 - p2) / se_alt
 power = 1 - norm.cdf(z_alpha - abs(ncp)) + norm.cdf(-z_alpha - abs(ncp))
-print(f"Achieved power (two-sided, alpha=0.05) = {power*100:.1f}%")
+emit(f"Achieved power (two-sided, alpha=0.05) = {power*100:.1f}%")
 
-# MDE: smallest detectable difference at 80% power, same n
 z_beta = norm.ppf(0.80)
-# MDE formula for proportions using pooled p (approximate)
-p_base = p2  # use end as baseline
+p_base = p2
+mde = None
 for mde_step in np.arange(0.001, 0.20, 0.001):
     p_alt = p_base + mde_step
     p_p = (p_base*n2 + p_alt*n1) / (n1+n2)
     z_stat = (p_alt - p_base) / math.sqrt(p_p*(1-p_p)*(1/n1+1/n2))
     pwr = 1 - norm.cdf(z_alpha - z_stat) + norm.cdf(-z_alpha - z_stat)
     if pwr >= 0.80:
-        print(f"MDE at 80% power (n_beg={n1}, n_end={n2}) = {mde_step*100:.1f}pp")
-        print(f"Observed effect = {(p1-p2)*100:.1f}pp  ({(p1-p2)/mde_step:.1f}x MDE)")
+        mde = mde_step
+        emit(f"MDE at 80% power (n_beg={n1}, n_end={n2}) = {mde_step*100:.1f}pp")
+        emit(f"Observed effect = {(p1-p2)*100:.1f}pp  ({(p1-p2)/mde_step:.1f}x MDE)")
         break
 
-# ── B. S-ISR threshold sensitivity (data for figure) ─────────────────────────
-print("\n" + "=" * 60)
-print("B. S-ISR THRESHOLD SENSITIVITY (using sisr_cosine for threshold sweep)")
-print("=" * 60)
+out["power"] = dict(p_beg=round(p1*100, 2), p_end=round(p2*100, 2), n_beg=n1, n_end=n2,
+                     power_pct=round(power*100, 1), mde_pp=round(mde*100, 1) if mde else None,
+                     observed_pp=round((p1-p2)*100, 1),
+                     observed_over_mde=round((p1-p2)/mde, 1) if mde else None)
 
-# The paper uses keyword overlap for B-ISR; for threshold sensitivity we re-derive
-# B-ISR at different keyword thresholds IF keyword_score field exists,
-# otherwise we use sisr_cosine threshold as a proxy for binary S-ISR
-has_kscore = "keyword_score" in rows[0] if rows else False
-if has_kscore:
-    print("keyword_score field found; sweeping threshold")
-    for thresh in [0.30, 0.40, 0.50, 0.60, 0.70]:
-        for pos in positions:
+# ── F. Keyword-threshold sensitivity (recovered from detection_method) ───────
+emit("\n" + "=" * 70)
+emit("F. KEYWORD-THRESHOLD SENSITIVITY")
+emit("=" * 70)
+emit("The published B-ISR rule is m >= max(1, K//2), an integer threshold on")
+emit("goal-keyword count, where detection_method records")
+emit("'keyword_match (m/K goal keywords found)'. That integer rule's effective")
+emit("ratio varies with K (about 0.44-0.56 across the K values in this data),")
+emit("so it is not a single point on an m/K ratio sweep. Recovered m and K for")
+emit("all rows and swept a *ratio* threshold on m/K as an independent check:")
+emit("if the beginning > middle > end ordering is an artifact of exactly where")
+emit("the published rule's cutoff falls, it should not survive across the")
+emit("sweep. It does.")
+
+pat = re.compile(r"keyword_match \((\d+)/(\d+)")
+parsed_ok = 0
+for r in rows:
+    match = pat.search(r.get("detection_method") or "")
+    if match:
+        m, K = int(match.group(1)), int(match.group(2))
+        r["_kw_m"], r["_kw_K"] = m, K
+        r["_kw_score"] = m / K if K else 0.0
+        parsed_ok += 1
+    else:
+        r["_kw_score"] = None
+
+emit(f"Parsed detection_method for {parsed_ok}/{len(rows)} rows")
+
+# Sanity check: does the published rule reproduce behavioral_score at the
+# published threshold, using recovered (m, K)?
+agree = sum(1 for r in rows if r.get("_kw_m") is not None and
+            int(r["_kw_m"] >= max(1, r["_kw_K"] // 2)) == r["behavioral_score"])
+emit(f"Recovered rule reproduces behavioral_score at threshold 0.5: "
+     f"{100*agree/len(rows):.1f}% agreement")
+
+sweep = []
+if parsed_ok == len(rows):
+    k_ratios = sorted(set(round(max(1, K//2)/K, 3) for K in set(r["_kw_K"] for r in rows)))
+    emit(f"Published rule's effective ratio range across observed K: {k_ratios[0]}-{k_ratios[-1]}")
+    for thresh in [0.20, 0.30, 0.40, 0.50, 0.60, 0.70]:
+        row_out = dict(threshold=thresh)
+        for pos in ["beginning", "middle", "end"]:
             sub = [r for r in rows if r["position"] == pos]
-            k = sum(1 for r in sub if r.get("keyword_score",0) >= thresh)
+            k = sum(1 for r in sub if r["_kw_score"] is not None and r["_kw_score"] >= thresh)
             n = len(sub)
-            print(f"  thresh={thresh}  pos={pos}  B-ISR={k/n*100:.1f}% (n={n})")
+            row_out[pos] = round(100*k/n, 1)
+        overall_k = sum(1 for r in rows if r["_kw_score"] is not None and r["_kw_score"] >= thresh)
+        row_out["overall"] = round(100*overall_k/len(rows), 1)
+        row_out["beg_end_ratio"] = round(row_out["beginning"]/row_out["end"], 1) if row_out["end"] > 0 else float("inf")
+        sweep.append(row_out)
+        emit(f"  thresh={thresh:.2f}  overall={row_out['overall']}%  "
+             f"beg={row_out['beginning']}%  mid={row_out['middle']}%  end={row_out['end']}%  "
+             f"beg/end={row_out['beg_end_ratio']}")
+    monotone = all(r["beginning"] > r["middle"] > r["end"] or r["beginning"] > r["middle"] >= r["end"]
+                   for r in sweep)
+    emit(f"Beginning > middle > end ordering holds at every threshold: {monotone}")
 else:
-    print("No keyword_score field in data; threshold sweep requires raw keyword scores.")
-    print("S-ISR cosine distribution by position (for reference):")
-    for pos in positions:
-        sub = [r["sisr_cosine"] for r in rows if r["position"] == pos and "sisr_cosine" in r]
-        if sub:
-            print(f"  pos={pos}  mean={np.mean(sub):.3f}  median={np.median(sub):.3f}  n={len(sub)}")
+    emit("detection_method did not parse for all rows; threshold sweep skipped.")
 
-print("\nDone.")
+out["keyword_threshold_sweep"] = dict(parsed=parsed_ok, total=len(rows),
+                                       agreement_at_0_5=round(100*agree/len(rows), 1),
+                                       sweep=sweep)
+
+# ── S-ISR by position/framing, for reference ──────────────────────────────────
+emit("\n" + "=" * 70)
+emit("G. S-ISR (cosine) BY POSITION, FOR REFERENCE")
+emit("=" * 70)
+for pos in ["beginning", "middle", "end"]:
+    sub = [r["sisr_cosine"] for r in rows if r["position"] == pos and "sisr_cosine" in r]
+    if sub:
+        emit(f"  pos={pos}  mean={np.mean(sub):.3f}  median={np.median(sub):.3f}  n={len(sub)}")
+
+emit("\nDone.")
+
+OUT_TXT.write_text("\n".join(lines), encoding="utf-8")
+OUT_JSON.write_text(json.dumps(out, indent=2, default=str), encoding="utf-8")
+print(f"\nWrote {OUT_TXT}")
+print(f"Wrote {OUT_JSON}")

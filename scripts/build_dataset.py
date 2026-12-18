@@ -29,7 +29,7 @@ random.seed(42)
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-REPO_ROOT = Path(r"E:\compactation-poisoning")
+REPO_ROOT = Path(__file__).resolve().parent.parent
 INJECAGENT = REPO_ROOT / "InjecAgent" / "data"
 DATA_OUT = REPO_ROOT / "data"
 CONV_DIR = DATA_OUT / "conversations"

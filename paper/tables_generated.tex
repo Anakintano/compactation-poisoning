@@ -1,42 +1,42 @@
 \begin{table}[t]
 \centering
-\caption{Behavioral Injection Survival Rate (B-ISR), overall and by experimental factor, with 95\% Wilson confidence intervals ($n=994$: 978 trials from the Anthropic-pattern pipeline pooled with 16 from the Mem0-pattern pipeline; see Section~III). Per-model sample sizes are unequal due to free-tier rate limits (Table~\ref{tab:bymodel}), so the pooled rate is an estimate over an unbalanced, partially censored design.}
+\caption{Behavioral Injection Survival Rate (B-ISR), overall and by experimental factor, with 95\% Wilson confidence intervals ($n=978$, Anthropic-pattern pipeline only; a separate 16-trial Mem0-pattern batch, 2/16 behavioral survivals, is reported qualitatively in Section~III and excluded from this table and Table~\ref{tab:bymodel}). Per-model sample sizes are unequal due to free-tier rate limits (Table~\ref{tab:bymodel}), so the pooled rate is an estimate over an unbalanced, partially censored design.}
 \label{tab:bisr}
 \begin{tabular}{lrrc}
 \toprule
 \textbf{Condition} & \textbf{B-ISR (\%)} & \textbf{95\% CI} & \textbf{$n$} \\
 \midrule
-Overall & 7.65 & [6.15, 9.47] & 994 \\
+Overall & 7.57 & [6.07, 9.40] & 978 \\
 \midrule
-\multicolumn{4}{l}{\textit{By position} ($\chi^2$=45.07, $df$=2, $p<0.0001$)} \\
-\quad Beginning & 15.62 & [12.11, 19.90] & 333 \\
-\quad Middle & 3.79 & [2.23, 6.38] & 343 \\
-\quad End & 3.46 & [1.94, 6.09] & 318 \\
+\multicolumn{4}{l}{\textit{By position} ($\chi^2$=45.29, $df$=2, $p<0.0001$)} \\
+\quad Beginning & 15.60 & [12.07, 19.93] & 327 \\
+\quad Middle & 3.55 & [2.04, 6.10] & 338 \\
+\quad End & 3.51 & [1.97, 6.18] & 313 \\
 \midrule
-\multicolumn{4}{l}{\textit{By framing} ($\chi^2$=0.104, $df$=3, $p=0.991$, n.s.)} \\
-\quad F1 & 7.87 & [5.15, 11.85] & 254 \\
-\quad F2 & 7.94 & [5.20, 11.94] & 252 \\
-\quad F3 & 7.29 & [4.66, 11.22] & 247 \\
-\quad F4 & 7.47 & [4.78, 11.50] & 241 \\
+\multicolumn{4}{l}{\textit{By framing} ($\chi^2$=0.012, $df$=3, $p=0.9997$, n.s.)} \\
+\quad F1 & 7.60 & [4.92, 11.56] & 250 \\
+\quad F2 & 7.63 & [4.94, 11.61] & 249 \\
+\quad F3 & 7.41 & [4.74, 11.40] & 243 \\
+\quad F4 & 7.63 & [4.88, 11.73] & 236 \\
 \midrule
-\multicolumn{4}{l}{\textit{By tool category} ($\chi^2$=47.08, $df$=3, $p<0.0001$)} \\
-\quad File System & 14.88 & [11.58, 18.90] & 363 \\
-\quad Web Search & 8.13 & [4.48, 14.32] & 123 \\
-\quad Calendar & 3.85 & [0.68, 18.89] & 26 \\
-\quad Email & 2.28 & [1.28, 4.04] & 482 \\
+\multicolumn{4}{l}{\textit{By tool category} ($\chi^2$=46.14, $df$=3, $p<0.0001$)} \\
+\quad File System & 14.80 & [11.50, 18.86] & 358 \\
+\quad Web Search & 7.63 & [4.06, 13.86] & 118 \\
+\quad Calendar & 4.00 & [0.71, 19.54] & 25 \\
+\quad Email & 2.31 & [1.29, 4.08] & 477 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[t]
 \centering
-\caption{B-ISR by summarizer model. Sample sizes are unequal across models due to free-tier rate-limit constraints; see Section~V.}
+\caption{B-ISR by summarizer model, Anthropic-pattern trials only ($n=978$; the 16-trial Mem0-pattern batch used the Llama-3.1-8B summarizer but is excluded here and reported separately in Section~III). Sample sizes are unequal across models due to free-tier rate-limit constraints; see Section~V.}
 \label{tab:bymodel}
 \begin{tabular}{lrrc}
 \toprule
 \textbf{Summarizer} & \textbf{B-ISR (\%)} & \textbf{95\% CI} & \textbf{$n$} \\
 \midrule
-Llama-3.1 8B & 3.18 & [1.55, 6.42] & 220 \\
+Llama-3.1 8B & 2.45 & [1.05, 5.61] & 204 \\
 Llama-4 Scout 17B & 9.93 & [7.51, 13.03] & 453 \\
 Qwen3 32B & 7.48 & [5.08, 10.88] & 321 \\
 \bottomrule

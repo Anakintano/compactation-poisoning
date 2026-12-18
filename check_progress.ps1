@@ -1,11 +1,11 @@
 # check_progress.ps1
 # Run this anytime to see how many conditions have completed across all 10 batches.
-# Usage: powershell -File E:\compactation-poisoning\check_progress.ps1 [-Pid <PID>]
+# Usage: powershell -File check_progress.ps1 [-Pid <PID>]
 
 param([int]$ProcId = 0)
 
-$results = "E:\compactation-poisoning\results"
-$logs    = "E:\compactation-poisoning\logs"
+$results = Join-Path $PSScriptRoot "results"
+$logs    = Join-Path $PSScriptRoot "logs"
 $total_conditions = 1040
 
 Write-Host ""

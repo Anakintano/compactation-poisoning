@@ -9,8 +9,8 @@ import json
 import numpy as np
 from pathlib import Path
 
-RESULTS = Path("E:/compactation-poisoning/results")
-OUT = Path("E:/compactation-poisoning/paper/tables_generated.tex")
+RESULTS = Path(__file__).resolve().parent / "results"
+OUT = Path(__file__).resolve().parent / "paper" / "tables_generated.tex"
 
 rows = []
 for name in ["M1_anthropic", "M2_anthropic", "M3_anthropic", "M1_mem0"]:

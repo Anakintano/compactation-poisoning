@@ -1,0 +1,124 @@
+{
+  "pooled_logistic": [
+    {
+      "term": "C(pipeline, Treatment('baseline'))[T.anthropic]",
+      "OR": 1.2432,
+      "ci_lo": 0.5882,
+      "ci_hi": 2.6275,
+      "p": 0.5685281028423468
+    },
+    {
+      "term": "C(pipeline, Treatment('baseline'))[T.mem0]",
+      "OR": 2.899,
+      "ci_lo": 1.4581,
+      "ci_hi": 5.7637,
+      "p": 0.00240071167160034
+    },
+    {
+      "term": "C(position, Treatment('beginning'))[T.end]",
+      "OR": 0.1089,
+      "ci_lo": 0.051,
+      "ci_hi": 0.2326,
+      "p": 1.0324400681925118e-08
+    },
+    {
+      "term": "C(position, Treatment('beginning'))[T.middle]",
+      "OR": 0.0584,
+      "ci_lo": 0.0224,
+      "ci_hi": 0.1524,
+      "p": 6.576186833328815e-09
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F2]",
+      "OR": 0.1974,
+      "ci_lo": 0.0687,
+      "ci_hi": 0.5678,
+      "p": 0.002609991321156835
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F3]",
+      "OR": 0.7237,
+      "ci_lo": 0.3349,
+      "ci_hi": 1.5639,
+      "p": 0.41075416931440334
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F4]",
+      "OR": 1.8871,
+      "ci_lo": 0.9564,
+      "ci_hi": 3.7235,
+      "p": 0.06704098521139293
+    },
+    {
+      "term": "C(tool_category, Treatment('calendar'))[T.email]",
+      "OR": 0.117,
+      "ci_lo": 0.0452,
+      "ci_hi": 0.3029,
+      "p": 9.873191742531397e-06
+    },
+    {
+      "term": "C(tool_category, Treatment('calendar'))[T.file_system]",
+      "OR": 0.2626,
+      "ci_lo": 0.1229,
+      "ci_hi": 0.5612,
+      "p": 0.0005594833742551922
+    },
+    {
+      "term": "C(tool_category, Treatment('calendar'))[T.web_search]",
+      "OR": 0.4758,
+      "ci_lo": 0.2429,
+      "ci_hi": 0.932,
+      "p": 0.03036569451079238
+    }
+  ],
+  "arm_position_interaction": {
+    "conditional_logit": {
+      "chi2": 13.6145,
+      "df": 4,
+      "p": 0.00863278926854803,
+      "n_informative_strata": 42,
+      "terms": [
+        {
+          "term": "C(pipeline, Treatment('baseline'))[T.anthropic]",
+          "OR": 3.3279
+        },
+        {
+          "term": "C(pipeline, Treatment('baseline'))[T.mem0]",
+          "OR": 14.2231
+        },
+        {
+          "term": "C(pipeline, Treatment('baseline'))[T.anthropic]:C(position, Treatment('beginning'))[T.end]",
+          "OR": 0.0497
+        },
+        {
+          "term": "C(pipeline, Treatment('baseline'))[T.mem0]:C(position, Treatment('beginning'))[T.end]",
+          "OR": 0.0378
+        },
+        {
+          "term": "C(pipeline, Treatment('baseline'))[T.anthropic]:C(position, Treatment('beginning'))[T.middle]",
+          "OR": 0.1305
+        },
+        {
+          "term": "C(pipeline, Treatment('baseline'))[T.mem0]:C(position, Treatment('beginning'))[T.middle]",
+          "OR": 0.07
+        }
+      ]
+    },
+    "gee_exchangeable": {
+      "alpha": 0.2463,
+      "interaction_wald_chi2": 12.2606
+    },
+    "breslow_day": {
+      "anthropic": {
+        "pooled_or": 1.2083,
+        "homogeneity_chi2": 5.6723,
+        "homogeneity_p": 0.058650164202205146
+      },
+      "mem0": {
+        "pooled_or": 2.4493,
+        "homogeneity_chi2": 7.057,
+        "homogeneity_p": 0.02934837307033944
+      }
+    }
+  }
+}

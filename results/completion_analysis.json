@@ -1,0 +1,163 @@
+{
+  "cf_cat": [
+    {
+      "term": "C(position, Treatment('beginning'))[T.end]",
+      "OR": 0.9048,
+      "ci_lo": 0.6503,
+      "ci_hi": 1.259,
+      "p": 0.5527570974616431
+    },
+    {
+      "term": "C(position, Treatment('beginning'))[T.middle]",
+      "OR": 1.0811,
+      "ci_lo": 0.7721,
+      "ci_hi": 1.5138,
+      "p": 0.6499231340578642
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F2]",
+      "OR": 0.9906,
+      "ci_lo": 0.6724,
+      "ci_hi": 1.4595,
+      "p": 0.9618783785039505
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F3]",
+      "OR": 0.9358,
+      "ci_lo": 0.6356,
+      "ci_hi": 1.3779,
+      "p": 0.7368930318505633
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F4]",
+      "OR": 0.8754,
+      "ci_lo": 0.595,
+      "ci_hi": 1.288,
+      "p": 0.49947406489320456
+    },
+    {
+      "term": "C(tool_category, Treatment('file_system'))[T.calendar]",
+      "OR": 0.029,
+      "ci_lo": 0.0183,
+      "ci_hi": 0.0462,
+      "p": 1.0652777419893245e-50
+    },
+    {
+      "term": "C(tool_category, Treatment('file_system'))[T.email]",
+      "OR": 2.1551,
+      "ci_lo": 1.5103,
+      "ci_hi": 3.0751,
+      "p": 2.3037086877934883e-05
+    },
+    {
+      "term": "C(tool_category, Treatment('file_system'))[T.web_search]",
+      "OR": 0.168,
+      "ci_lo": 0.1249,
+      "ci_hi": 0.2261,
+      "p": 5.288967638750834e-32
+    },
+    {
+      "term": "C(model, Treatment('Llama-3.1 8B'))[T.Llama-4 Scout 17B]",
+      "OR": 5.6276,
+      "ci_lo": 4.595,
+      "ci_hi": 6.8922,
+      "p": 1.2050567220420006e-62
+    },
+    {
+      "term": "C(model, Treatment('Llama-3.1 8B'))[T.Qwen3 32B]",
+      "OR": 2.3111,
+      "ci_lo": 1.9725,
+      "ci_hi": 2.7079,
+      "p": 3.6691811935773264e-25
+    }
+  ],
+  "cf_tok": [
+    {
+      "term": "C(position, Treatment('beginning'))[T.end]",
+      "OR": 0.9332,
+      "ci_lo": 0.6954,
+      "ci_hi": 1.2522,
+      "p": 0.6447591123981398
+    },
+    {
+      "term": "C(position, Treatment('beginning'))[T.middle]",
+      "OR": 1.0549,
+      "ci_lo": 0.7854,
+      "ci_hi": 1.4168,
+      "p": 0.7226813619600574
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F2]",
+      "OR": 0.9975,
+      "ci_lo": 0.7121,
+      "ci_hi": 1.3973,
+      "p": 0.988536120960937
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F3]",
+      "OR": 0.9576,
+      "ci_lo": 0.6824,
+      "ci_hi": 1.3437,
+      "p": 0.80197593632794
+    },
+    {
+      "term": "C(framing, Treatment('F1'))[T.F4]",
+      "OR": 0.9246,
+      "ci_lo": 0.6578,
+      "ci_hi": 1.2997,
+      "p": 0.6518748690747964
+    },
+    {
+      "term": "C(model, Treatment('Llama-3.1 8B'))[T.Llama-4 Scout 17B]",
+      "OR": 3.3207,
+      "ci_lo": 2.8829,
+      "ci_hi": 3.825,
+      "p": 3.6466716282211155e-62
+    },
+    {
+      "term": "C(model, Treatment('Llama-3.1 8B'))[T.Qwen3 32B]",
+      "OR": 1.8641,
+      "ci_lo": 1.654,
+      "ci_hi": 2.101,
+      "p": 1.892461828215954e-24
+    },
+    {
+      "term": "tokens_z",
+      "OR": 0.9174,
+      "ci_lo": 0.839,
+      "ci_hi": 1.003,
+      "p": 0.05833649440049682
+    }
+  ],
+  "token_range_by_category": {
+    "calendar": [
+      746,
+      815
+    ],
+    "email": [
+      943,
+      1008
+    ],
+    "file_system": [
+      840,
+      913
+    ],
+    "web_search": [
+      1263,
+      1324
+    ]
+  },
+  "lrt_position": {
+    "label": "position block",
+    "chi2": 2.2349,
+    "df": 2,
+    "p": 0.32711425738058364
+  },
+  "lrt_framing": {
+    "label": "framing block",
+    "chi2": 1.1872,
+    "df": 3,
+    "p": 0.7560712009575745
+  },
+  "design_reweighted_bisr": 7.19
+}

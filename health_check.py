@@ -7,7 +7,7 @@ import json, os
 from datetime import datetime
 from pathlib import Path
 
-RESULTS = Path("E:/compactation-poisoning/results")
+RESULTS = Path(__file__).resolve().parent / "results"
 TARGET = 715
 
 now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

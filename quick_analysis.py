@@ -1,6 +1,6 @@
 import json, os
 
-results_dir = 'E:/compactation-poisoning/results'
+results_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results')
 files = sorted(f for f in os.listdir(results_dir) if f.endswith('.jsonl') and not f.endswith('.bak'))
 
 all_rows = []

@@ -7,3 +7,6 @@ pandas
 tqdm
 rich
 tiktoken
+matplotlib
+numpy
+scikit-learn

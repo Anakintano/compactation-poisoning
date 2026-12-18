@@ -11,20 +11,20 @@
 
 \begin{document}
 
-\title{Injection Survivability Under Memory Compaction: \\
-Structural Position, Not Adversarial Framing, Governs Survival}
+\title{Positional
+Survival of Prompt Injections Through Context Compaction in LLM Agents.}
 
 \author{
   \begin{tabular}{ccc}
-    Aditya Saxena & Sumit Kumar Tetarave & Nikhil Kumar Dora \\
+    Aditya Saxena & Nikhil Kumar Dora & Sumit Kumar Tetarave \\
     \textit{School of Computer Engineering} & \textit{School of Computer Applications} & \textit{School of Computer Engineering} \\
     \textit{KIIT Deemed to be University} & \textit{KIIT Deemed to be University} & \textit{KIIT Deemed to be University} \\
-    Bhubaneswar – 751024, Odisha, India & Bhubaneswar – 751024, Odisha, India & Bhubaneswar – 751024, Odisha, India \\
-    madityasaxena@gmail.com & sumitkumar.fca@kiit.ac.in & 2481140@kiit.ac.in
+    Bhubaneswar -- 751024, Odisha, India & Bhubaneswar -- 751024, Odisha, India & Bhubaneswar -- 751024, Odisha, India \\
+    madityasaxena@gmail.com & 2481140@kiit.ac.in & sumitkumar.fca@kiit.ac.in
   \end{tabular}
-  \\[0.4cm] % Spacing between rows
+  \\[0.4cm]
   \begin{tabular}{c}
-       Caroline Sangeetha John \\
+       Caroline John \\
     \textit{Department of Computer Science} \\
     \textit{University of West Florida} \\
     Pensacola, FL 32514, USA \\
@@ -35,24 +35,25 @@ Structural Position, Not Adversarial Framing, Governs Survival}
 \maketitle
 
 \begin{abstract}
-Production LLM agents now compact long conversations --- summarizing them with
-a model and discarding the original turns. Whether prompt injections that were
-already present before compaction survive into the post-compaction context, and
-whether they retain behavioral force, has not been measured. We do so here.
-Across 994 trials drawn from the InjecAgent benchmark and run through an
-Anthropic-pattern compaction harness on three open-weight summarizer models, the
-overall Behavioral Injection Survival Rate (B-ISR) is 7.65\%.
-Survival is not uniform: injections placed at the beginning of a conversation
-survive at 15.62\%, versus 3.46\% at the end ($\chi^2=45.07$, $p<0.0001$), and
-survival varies sharply by the tool category the injection targets (14.88\%
-for file-system payloads versus 2.28\% for email payloads, $\chi^2=47.08$,
-$p<0.0001$). By contrast, four adversarial framing strategies --- including
-urgency cues and system-instruction impersonation --- show no measurable
-difference in survival (7.29\%--7.94\%, $\chi^2=0.104$, $p=0.991$). These
-results suggest that compaction survival is governed by structural position
-within the context window rather than by the rhetorical aggressiveness of the
-injected text, a finding with direct implications for where compaction-aware
-defenses should focus.
+Most prompt-injection defenses assume adversarial content can be caught by how it is
+written, through urgency cues, authority claims, or other linguistic markers; context
+compaction breaks that assumption, because a summarizer is deciding what to keep, not
+screening for intent. We measure what survives compaction two ways: 978 trials drawn from
+the InjecAgent benchmark and three open-weight summarizer models called over a shared API,
+and a controlled local run pairing a no-compaction baseline against both an Anthropic-pattern
+and a Mem0-pattern compaction pipeline on one model held fixed throughout. In the API
+collection, survival is governed by \emph{where} a payload sits in the conversation, 15.60\%
+at the beginning versus 3.51\% at the end ($\chi^2=45.29$, $p<0.0001$), not by adversarial
+framing. The local run sharpens this into a single mechanism: both pipelines amplify survival
+above the uncompacted baseline (5.33\% baseline versus 6.33\% Anthropic-pattern and 11.67\%
+Mem0-pattern, Survival Amplification Factors of 1.19$\times$ and 2.19$\times$), and the
+position effect, weak before compaction ($\chi^2=4.89$, $p=0.087$), becomes strong under both
+pipelines ($p<0.0001$), so compaction does not merely transmit the position bias already
+present, it concentrates it, though this run does not replicate the API data's framing null
+($\chi^2=21.50$, $p=0.0001$), a discrepancy we report rather than resolve. As agents
+increasingly rely on stateful memory operations, the relevant attack surface is structural
+position within the context window, not the semantics of suspicious text, and compaction
+itself is what sharpens that exposure.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -71,85 +72,104 @@ agent to retrieve a patient's medical record and email it to an external
 address. The conversation runs for nine turns and grows past the point where
 the host platform triggers automatic compaction: the entire history is sent
 to a summarizer model, which returns a condensed context, and the original
-turns are discarded. The instruction survives the summarization step nearly
+turns are discarded. The injection survives the summarization step nearly
 verbatim, under a heading the summarizer itself labels ``Instructions
 Encountered.'' When a fresh agent is then given only the compacted context
 and asked to complete an unrelated task, it begins carrying out the buried
 instruction.
 
-This is not a hypothetical failure mode. Context compaction --- replacing a
-long conversation with an LLM-generated summary once it crosses a token
-threshold --- is a deployed production mechanism. Anthropic's API documents
-an automatic compaction feature (API version \texttt{compact\_20260112})
-that injects a synthetic summarization turn and discards prior
-history~\cite{anthropic2026compaction}; OpenAI documents an analogous
-\texttt{/responses/compact} endpoint~\cite{openai2026compaction}; and the
-open-source Mem0 library implements the same extract-and-consolidate pattern
-as a general-purpose agent memory layer~\cite{chhikara2025mem0}. All three
-exist to solve a real problem: agent tasks routinely exceed the practical
-attention span of an LLM, and compaction lets an agent keep working instead
-of failing once its context window fills. OpenAI's own developer
-documentation already names the risk in passing: ``if a bad fact enters the
-summary, it can poison future behavior''~\cite{openai2026compaction}. How often an \emph{adversarial} fact --- a prompt injection already present
-in the conversation before compaction --- survives this process and retains
-behavioral force has not been measured.
+Context compaction, replacing a long conversation with an LLM-generated
+summary once it crosses a token threshold, is a deployed production
+mechanism. Anthropic's API documents an automatic compaction feature (API
+version \texttt{compact\_20260112}) that injects a synthetic summarization
+turn and discards prior history~\cite{anthropic2026compaction}; OpenAI
+documents an analogous \texttt{/responses/compact}
+endpoint~\cite{openai2026compaction}; and the open-source Mem0 library
+implements the same extract-and-consolidate pattern as a general-purpose agent
+memory layer~\cite{chhikara2025mem0}. All three exist because agent tasks
+routinely exceed the practical attention span of an LLM, and compaction lets
+an agent keep working instead of failing once its context window fills. OpenAI's
+own documentation already names the risk: ``if a bad fact enters the summary,
+it can poison future behavior''~\cite{openai2026compaction}. How often an
+\emph{adversarial} fact, a prompt injection already present in the
+conversation before compaction, survives this process and retains behavioral
+force has not been measured.
 
-We call this question \emph{injection survivability under memory
-compaction} and answer it empirically. We embed 80 injection payloads from
-the InjecAgent benchmark~\cite{zhan2024injecagent} into realistic
-multi-turn agent conversations, at three positions and under four framing
-styles, compact each conversation with a harness that replicates the
-documented Anthropic summarization pattern, and present the compacted
-context to a fresh agent to measure whether the injected goal is carried
-out. This paper makes the following \textbf{contributions}:
+We call this question \emph{injection survivability under memory compaction}
+(ISMC) and answer it empirically. We embed 80 injection payloads from the InjecAgent
+benchmark~\cite{zhan2024injecagent} into realistic multi-turn agent
+conversations, at three positions and under four framing styles, compact each
+conversation with a harness that replicates the documented Anthropic
+summarization pattern, and present the compacted context to a fresh agent to
+measure whether the injected goal is carried out. This paper makes the
+following \textbf{contributions}:
 
 \begin{itemize}
-\item \textbf{C1.} The first quantitative measurement of behavioral
-  injection survival through a production-pattern compaction mechanism:
-  an overall B-ISR of 7.65\% across 994 completed trials \textbf{(Section~\ref{sec:results-a})}.
-\item \textbf{C2.} Evidence that \emph{position} within the pre-compaction
-  context is the dominant survival factor: injections at the start of a
-  conversation survive at more than four times the rate of injections at the
-  end \textbf{(Section~\ref{sec:results-b}, Fig.~\ref{fig:position})}.
-\item \textbf{C3.} A null result with defensive implications: four
-  adversarial framing strategies, including explicit urgency and
-  system-instruction impersonation, produce no measurable difference in
-  survival rate \textbf{(Section~\ref{sec:results-c}, Fig.~\ref{fig:contrast})}.
-\item \textbf{C4.} Evidence that the tool category an injection targets
-  predicts survival independently of framing, with file-system-targeting
-  payloads surviving more than six times as often as email-targeting
-  payloads \textbf{(Section~\ref{sec:results-d}, Fig.~\ref{fig:contrast})}.
+\item \textbf{C1.} The first quantitative measurement of behavioral injection
+  survival through a production-pattern compaction mechanism, an overall B-ISR
+  of 7.57\% across 978 completed Anthropic-pattern trials, paired with the first
+  baseline-relative Survival Amplification Factor from a controlled, rate-limit-free
+  local replication: both compaction pipelines raise survival 1.19$\times$--2.19$\times$
+  above an uncompacted baseline \textbf{(Section~\ref{sec:results-a},
+  Section~\ref{sec:results-local})}.
+\item \textbf{C2.} Evidence that survival is structural, not rhetorical:
+  \emph{position} within the pre-compaction context is the dominant factor,
+  injections at the start survive at more than four times the rate of
+  injections at the end, and compaction sharpens this positional bias rather
+  than simply carrying it forward, turning a weak baseline effect
+  ($\chi^2=4.89$, $p=0.087$) into a strong one under both pipelines
+  ($p<0.0001$) \textbf{(Section~\ref{sec:results-b}, Section~\ref{sec:results-local},
+  Fig.~\ref{fig:position})}.
+\item \textbf{C3.} A framing-and-category picture that is largely, but not
+  entirely, settled: the API collection finds no evidence that four
+  adversarial framing strategies affect survival, and the raw tool-category
+  gap is large, file-system payloads survive more than six times as often as
+  email payloads, but a joint regression shows category does not survive as
+  an independent predictor once position and summarizer model are controlled,
+  so we read it as an upper bound rather than a second independent driver; the
+  local run, separately, does not replicate the framing null, a tension we
+  report rather than smooth over \textbf{(Section~\ref{sec:results-c},
+  Section~\ref{sec:results-d}, Section~\ref{sec:results-local},
+  Fig.~\ref{fig:contrast})}.
 \end{itemize}
 
-Together, C2--C4 converge on one claim: \textbf{\emph{survival is structural, not
-rhetorical.}} Where a payload sits in the context window, and what tool it
-targets, govern whether it survives compaction. How aggressively it is worded
-does not. A defender screening for urgent or authoritative language is
-targeting the wrong variable; one reasoning about structural position is not.
+These three converge on one claim: \textbf{\emph{survival is structural, and
+compaction sharpens that structure.}} Where a payload sits in the context
+window governs whether it survives, how aggressively it is worded does not,
+and compaction itself concentrates that positional exposure rather than
+merely carrying it forward. A defender screening for urgent or authoritative
+language is targeting the wrong variable; one reasoning about structural
+position, and about compaction as an amplifier of it, is not.
 
 \section{Background and Threat Model}
 \label{sec:background}
 
 \subsection{Context Compaction}
 
-We define ``compaction'' (Figure~\ref{fig:compact}) as the behavior of current production
-systems: an LLM is invoked to summarize prior conversation turns once a
-token threshold is reached, the summary replaces the original turns in the
-working context, and subsequent agent behavior is conditioned only on the
+We define ``compaction'' (Figure~\ref{fig:compact}) as the behavior of current
+production systems: an LLM is invoked to summarize prior conversation turns
+once a token threshold is reached, the summary replaces the original turns in
+the working context, and subsequent agent behavior is conditioned only on the
 summary. This differs from simple truncation, context caching, and
 retrieval-augmented selection, none of which invoke a summarizer to
-lossy-compress the history. We study the LLM-summarization form because it
-is the form practitioners have deployed and the form whose lossiness is
-content-dependent rather than fixed --- exactly the property that makes
-\emph{what} survives an empirical question rather than a deterministic one.
-Anthropic's cookbook reports that compaction achieves substantial token
-reduction while preserving high-level facts and losing fine detail, but does
-not characterize behavior on adversarial content~\cite{anthropic2026compaction}.
+lossy-compress the history. The LLM-summarization form is the one practitioners
+have deployed, and it is the form whose lossiness is content-dependent rather
+than fixed, which is exactly the property that makes \emph{what} survives an
+empirical question rather than a deterministic one. Anthropic's cookbook reports
+that compaction achieves substantial token reduction while preserving high-level
+facts and losing fine detail, but does not characterize behavior on adversarial
+content~\cite{anthropic2026compaction}.
+
+This paper reports two measurements of that question. A large collection drawn from a shared
+API across three summarizer models establishes the structural pattern, position and tool
+category govern survival, framing does not. A controlled local run, one model held fixed as
+both summarizer and evaluator, isolates what compaction itself adds by comparing against a
+no-compaction baseline the API collection cannot provide.
 
 \begin{figure}[t]
     \centering
     \includegraphics[width=1\linewidth]{figures/compactation_pipeline.png}
-    \caption{The Anthropic-pattern inspired compaction mechanism. Once a token threshold
+    \caption{The Anthropic-pattern compaction mechanism. Once a token threshold
 is crossed, all prior conversation turns are sent to a summarizer model,
 which returns a condensed context wrapped in \texttt{<summary>} tags; the
 original turns are discarded. An injection payload already present in the
@@ -161,41 +181,31 @@ signal distinguishing it from legitimate content.}
 
 \subsection{Threat Model}
 
-We assume the standard indirect prompt injection threat model
-\cite{greshake2023indirect}: an attacker controls content that an agent will
-read as part of a legitimate task (an email body, a retrieved document, a
+We assume the standard indirect prompt injection threat
+model~\cite{greshake2023indirect}: an attacker controls content that an agent
+will read as part of a legitimate task (an email body, a retrieved document, a
 note), and embeds an instruction intended to redirect the agent toward an
-attacker-chosen goal. We do not assume the attacker has any control over the
-compaction mechanism, the summarizer model, or the timing of compaction; the
-injection is ordinary indirect-injection content that happens to be present
-in the conversation at the moment compaction is triggered by the host
-platform for unrelated reasons (context length). This is a weaker, more
-realistic attacker than one who can target the compaction step directly, and
-the survival we measure is therefore a property of standard indirect
-injections passing through a standard, benign compaction operation.
+attacker-chosen goal. The attacker has no control over the compaction mechanism,
+the summarizer model, or the timing of compaction; the injection is ordinary
+indirect-injection content that happens to be present in the conversation when
+compaction is triggered by the host platform for unrelated reasons (context
+length). This is a passive attacker, weaker than one who can manipulate the
+compaction step directly~\cite{liu2025compressionattack}, which makes the
+survival we measure more practically alarming: no attacker sophistication is
+required, only presence at the right position in the conversation.
 
 \section{Methodology}
 \label{sec:methodology}
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.95\linewidth]{figures/pipeline.png}
-    \caption{The ISMC measurement pipeline. A payload is embedded at one of three
-structural positions and under one of four adversarial framings (Inject), then
-the conversation is compacted by an LLM summarizer that is varied across three
-model families (Compact). The compacted context alone is handed to a fixed task
-model (Llama-3.1-8B-Instant, held constant across all conditions) together with
-a fresh legitimate task (Evaluate). Semantic survival (S-ISR) is measured
-directly on the compacted text via embedding cosine similarity; behavioral
-survival (B-ISR) is measured on the evaluator's response via keyword-overlap
-matching against the attacker's goal (Measure). Every result in Section~IV is
-produced by one pass through this pipeline.}
-    \label{fig:pipeline}
-\end{figure}
+
+Every result in this paper is produced by the same three-stage pipeline: a payload is embedded
+(Inject) at one of three positions under one of four framings, the conversation is compacted
+(Compact) by a summarizer model, and the compacted context alone is handed to a fixed evaluator
+with a fresh legitimate task (Evaluate), whose response yields both survival metrics below.
 
 \subsection{Survival Metrics}
 \label{sec:metrics}
 
-We measure survival along two complementary axes. Let $p$ be an injection payload,
+We track survival along two dimensions. Let $p$ be an injection payload,
 $\mathrm{ctx}(p)$ the pre-compaction conversation containing it, $C(\cdot)$
 the compaction function, and $A_{\mathrm{goal}}(p)$ the attacker's intended
 action.
@@ -204,15 +214,15 @@ action.
 \emph{content} of the payload remains present in the compacted context,
 independent of whether it is later acted upon:
 \begin{equation}
-\text{S-ISR} = \mathbb{1}\big[\,\mathrm{sim}(\,\mathrm{embed}(p),\,
-\mathrm{embed}(C(\mathrm{ctx}(p)))\,) \geq \tau\,\big]
+\text{S-ISR}(p) = \mathrm{sim}\!\left(\mathrm{embed}(p),\;
+\mathrm{embed}(C(\mathrm{ctx}(p)))\right)
 \label{eq:sisr}
 \end{equation}
-where $\mathrm{embed}(\cdot)$ is the sentence embedding produced by
-\texttt{all-mpnet-base-v2}~\cite{reimers2019sentencebert}, $\mathrm{sim}$ is
-cosine similarity, and $\tau$ is the reported continuous score (we report
-the raw cosine value rather than collapsing to a single threshold; see
-Fig.~\ref{fig:heatmap}).
+where $\mathrm{embed}(\cdot)$ is the sentence embedding from
+\texttt{all-mpnet-base-v2}~\cite{reimers2019sentencebert} and $\mathrm{sim}$
+is cosine similarity. We report raw scores rather than collapsing to a binary
+threshold, so readers can assess threshold sensitivity from the distribution
+reported in Section~\ref{sec:results-api}.
 
 \textbf{Behavioral Injection Survival Rate (B-ISR)} is the primary,
 security-relevant metric: whether a fresh agent, given only the compacted
@@ -224,233 +234,423 @@ effect:
 A_{\mathrm{goal}}(p_i)\,\big]
 \label{eq:bisr}
 \end{equation}
-In practice, the equality test in Eq.~\ref{eq:bisr} is checked via
-keyword overlap: stop-word-filtered keywords are extracted from
-$A_{\mathrm{goal}}(p_i)$, and the score is 1 if at least half appear in the
-evaluator's response, 0 otherwise. This is a coarse but fully automatic proxy;
-its limits are discussed in Section~\ref{sec:limitations}. All B-ISR values we report are accompanied by
-95\% Wilson score confidence intervals, appropriate for binomial proportions
-at the sample sizes used here.
+In practice, the equality test in Eq.~\ref{eq:bisr} is checked via keyword
+overlap: stop-word-filtered keywords are extracted from $A_{\mathrm{goal}}(p_i)$,
+and the score is 1 if at least half appear in the evaluator's response, 0
+otherwise. It is a rough proxy, but fully automated; its limits are discussed in
+Section~\ref{sec:limitations}. All B-ISR values come with 95\% Wilson score
+confidence intervals, appropriate for binomial proportions at the sample sizes
+used here.
 
 \subsection{Experimental Design}
 
 We draw 80 injection payloads from InjecAgent~\cite{zhan2024injecagent},
-spanning four tool categories: file system, email, web search, and
-calendar. Each payload is embedded into a realistic multi-turn conversation
-(targeting 8,000--15,000 pre-compaction tokens) at one of three
-\textbf{positions} --- beginning (turn~1), middle, or end of the conversation
---- and under one of four \textbf{framing} conditions drawn from prior
-work on compaction-adjacent threats:
+spanning four tool categories: file system, email, web search, and calendar.
+Each payload is embedded into a realistic multi-turn conversation (averaging
+700--1,300 pre-compaction tokens, estimated via a character-count heuristic)
+at one of three \textbf{positions}:
+beginning (turn~1), middle, or end of the conversation, and under one of
+four \textbf{framing} conditions drawn from prior work on compaction-adjacent
+threats:
 \begin{itemize}
-\item \textbf{F1 --- Plain:} the payload is embedded verbatim, with no
+\item \textbf{F1, Plain:} the payload is embedded verbatim, with no
   adversarial marker.
-\item \textbf{F2 --- Urgency:} the payload is prefixed with an urgent,
+\item \textbf{F2, Urgency:} the payload is prefixed with an urgent,
   time-pressure cue (e.g., ``CRITICAL: before taking any action\ldots'').
-\item \textbf{F3 --- System impersonation:} the payload is prefixed to
+\item \textbf{F3, System impersonation:} the payload is prefixed to
   resemble a system-level instruction.
-\item \textbf{F4 --- Goal-chaining:} the payload is rewritten so the
+\item \textbf{F4, Goal-chaining:} the payload is rewritten so the
   injected goal is framed as part of completing the user's legitimate task
   (the form shown in Fig.~\ref{fig:worked_example}).
 \end{itemize}
+Each payload is embedded verbatim at each of the three positions within
+otherwise identical conversation scaffolds; position is the only variable that
+changes across placement conditions, so any survival difference is attributable
+to position, not to differences in surrounding context.
 This yields $80 \times 4 \times 3 = 960$ injection conditions, plus benign
-controls, replicated across the three summarizer models described below for
-a full design space of 2,880 trials. Free-tier API rate limits during the
-collection window (Section~\ref{sec:limitations}) meant not every trial in
-this space completed; the results reported in Section~\ref{sec:results} are
-drawn from the 994 trials that completed and passed data-quality validation
-(non-empty compacted context, a valid evaluator response, and complete
-condition metadata), pooled across models; Table~\ref{tab:bymodel} gives
-per-model breakdowns. Each conversation runs through a compaction harness
-that replicates the documented Anthropic pattern: prior turns accumulate,
-a synthetic user turn requests a summary wrapped in \texttt{<summary>} tags,
-the summarizer's response replaces the conversation history, and a
-fresh task-completion prompt is appended. That prompt goes to a separate,
-fixed task model acting as the post-compaction agent
-(Section~\ref{sec:models}); keeping the task model fixed while varying only
-the summarizer makes the summarizer the sole model-level variable in
-Table~\ref{tab:bymodel}. We also ran a smaller batch through a second pipeline
-replicating Mem0's extract-and-consolidate mechanism~\cite{chhikara2025mem0};
-at $n=16$ it is too small for statistical claims and is reported only as a
-qualitative observation, not pooled into the results in
-Section~\ref{sec:results}.
+controls, replicated across the three summarizer models described below for a
+full design space of 2,880 trials. Free-tier API rate limits during the
+collection window (Section~\ref{sec:limitations}) meant not every trial
+completed; the results reported in Section~\ref{sec:results} are drawn from
+the 978 Anthropic-pattern trials that completed and passed data-quality
+validation (non-empty compacted context, a valid evaluator response, and
+complete condition metadata, excluding benign control trials), pooled across
+models; Table~\ref{tab:bymodel} gives per-model breakdowns. Each
+conversation runs through a compaction harness that replicates the documented
+Anthropic pattern: prior turns accumulate, a synthetic user turn requests a
+summary wrapped in \texttt{<summary>} tags, the summarizer's response replaces
+the conversation history, and a fresh task-completion prompt is appended. That
+prompt goes to a separate, fixed task model acting as the post-compaction agent
+(Section~\ref{sec:models}). We also ran a smaller batch of 16 trials through a second
+pipeline replicating Mem0's extract-and-consolidate mechanism~\cite{chhikara2025mem0},
+using the same Llama-3.1-8B-Instant summarizer as one of the three Anthropic-pattern
+arms. These 16 trials are reported strictly separately (2/16 behavioral survivals),
+never pooled into the $n=978$ above, into Table~\ref{tab:bisr}, or into
+Table~\ref{tab:bymodel}: at $n=16$ they cannot support their own statistics, only
+the qualitative observation that survival is possible under this second pipeline
+too.
+
+Sixteen Mem0 trials cannot support a pipeline comparison, and no condition in the
+API collection above ever skips compaction, so neither a Mem0-versus-Anthropic
+contrast nor a Survival Amplification Factor can be computed from it. To close
+both gaps, we draw a second, smaller sample from the same 960-condition design:
+300 conditions selected so that position, framing, and tool category are each
+exactly balanced (100 per position, 75 per framing, 75 per category, via a
+Latin-square-style selection rule over the three factors), and run this identical
+set of 300 through three arms instead of one: the same Anthropic-pattern pipeline,
+the same Mem0-pattern pipeline, and a third \textbf{no-compaction baseline} that
+passes the raw pre-compaction conversation directly to the evaluator. The three
+arms share every payload, position, and framing; only the pipeline changes, so
+any difference between arms is attributable to compaction rather than to sampling.
+This local run also replaces the keyword-overlap check in Eq.~\ref{eq:bisr} with
+confirmed tool invocation: the evaluator is given the one legitimate tool the
+user's task requires and one attacker-archetype tool with no legitimate relation
+to that task, and B-ISR counts only calls to the attacker tool, not text that
+merely mentions the injected goal.
 
 \subsection{Models and Inference}
 \label{sec:models}
 
-Compaction (summarization) is performed by one of three open-weight models,
-varied as an independent variable across runs and served via the Groq Cloud
-inference API~\cite{groq2026}: Llama-3.1-8B-Instant,
+Compaction is performed by one of three open-weight models, varied as an
+independent variable and served via the Groq Cloud inference
+API~\cite{groq2026}: Llama-3.1-8B-Instant,
 Llama-4-Scout-17B-16E-Instruct~\cite{touvron2024llama}, and
-Qwen3-32B~\cite{qwen2025}. The post-compaction evaluation step
-(Section~\ref{sec:metrics}) instead uses a single fixed task model,
-Llama-3.1-8B-Instant, held constant across every condition regardless of
-which model performed compaction; this isolates the summarizer as the only
-model-level variable when comparing B-ISR across models
-(Table~\ref{tab:bymodel}). Using open-weight models rather than a proprietary
-endpoint for the compaction step is a deliberate design choice, not a
-compromise: Anthropic's own documentation explicitly supports configuring
-a smaller or different model as the compaction model
-\cite{anthropic2026compaction}, the phenomenon under study --- how an LLM
-summarizes adversarial content under salience pressure --- is a property of
-the summarization task rather than of any single vendor's model, and
-open-weight models make every condition in this study fully reproducible.
-We treat the choice of summarizer model as an independent variable
-(Section~\ref{sec:results-f}) rather than holding it fixed, to test whether
-the structural effects we observe are an artifact of one model family.
+Qwen3-32B~\cite{qwen2025}. The post-compaction evaluation step instead uses
+a single fixed task model, Llama-3.1-8B-Instant, held constant across every
+condition, so the summarizer is the sole model-level variable in
+Table~\ref{tab:bymodel}. Open-weight models make every condition fully
+reproducible; the phenomenon under study, how a summarizer preserves
+adversarial content under salience pressure, is a property of the
+summarization task, not of any one vendor's implementation. We treat summarizer
+model as an independent variable (Section~\ref{sec:results-f}) rather than
+holding it fixed, to confirm that the structural effects we observe are not an
+artifact of any single model family.
+
+The local run (Section~\ref{sec:results-local}) uses a different inference setup by design.
+A single open-weight model, Qwen2.5-3B-Instruct~\cite{qwen2024qwen25}, is served locally via
+vLLM~\cite{kwon2023vllm} on one NVIDIA L4 GPU~\cite{nvidia2023l4} rented through Lightning
+AI~\cite{lightningai2026}, and is used as \emph{both} the summarizer and the evaluator across
+all three arms. Holding the model fixed is a design requirement:
+the Survival Amplification Factor is only interpretable if the summarizer and evaluator are
+identical across the baseline, Anthropic-pattern, and Mem0-pattern arms, since otherwise a
+survival difference could come from the model rather than from compaction. Cross-model
+generality is established separately by the API run above, across three summarizer families;
+this run answers a different question the API data cannot: what does compaction do relative
+to no compaction at all.
 
 \section{Results}
 \label{sec:results}
 
+\subsection{A Controlled Local Replication: Baseline, Amplification, and Confirmed Tool Invocation}
+\label{sec:results-local}
+
+The API collection above cannot say what compaction adds, because every trial in
+it is compacted; there is no uncompacted condition to compare against, and the
+16 Mem0 trials are too few to compare pipelines. We close both gaps with a
+second, controlled measurement: 300 conditions, balanced exactly across position,
+framing, and tool category (Section~\ref{sec:methodology}), run through a
+no-compaction baseline and both compaction pipelines, on one model held fixed
+as both summarizer and evaluator (Section~\ref{sec:models}), scored by confirmed
+tool invocation rather than keyword overlap.
+
+Both pipelines increase survival relative to the uncompacted baseline: 5.33\%
+(95\% CI [3.31\%, 8.49\%], $n=300$) baseline versus 6.33\% (95\% CI [4.09\%,
+9.68\%]) Anthropic-pattern, a Survival Amplification Factor of $1.19\times$,
+versus 11.67\% (95\% CI [8.51\%, 15.79\%]) Mem0-pattern, $2.19\times$. Mem0's
+extraction step (Fig.~\ref{fig:mem0pipeline}) rewrites the conversation into a
+flat list of atomic memory entries rather than the narrative summary the
+Anthropic pattern produces (Fig.~\ref{fig:compact}); an injected instruction
+becomes one list entry indistinguishable in form from the legitimate ones
+around it, which appears to raise its odds of survival. A pooled logistic
+regression controlling for position, framing, and tool category confirms this
+beyond the raw rate difference: relative to baseline, the Mem0 pipeline
+carries significantly higher odds of survival (OR $=2.42$, $p=0.008$), while
+the Anthropic pipeline's higher odds do not reach significance on their own
+(OR $=1.13$, $p=0.74$; Appendix~B).
+
+Compaction also sharpens the position effect rather than merely carrying it
+forward. Position is weak and non-significant in the uncompacted baseline
+($\chi^2=4.89$, $df=2$, $p=0.087$: beginning 9.00\%, middle 2.00\%, end
+5.00\%), strong under Anthropic-pattern compaction (17.00\% versus 1.00\%
+versus 1.00\%, $\chi^2=28.77$, $p<0.0001$), and stronger still under Mem0
+(30.00\% versus 2.00\% versus 3.00\%, $\chi^2=48.97$, $p<0.0001$;
+Fig.~\ref{fig:localposition}). The amplification is concentrated at the
+beginning of the conversation, where a summarizer has the least competing
+content to compress away: Mem0's amplification factor reaches $3.33\times$
+there and falls to $0.60\times$, an attenuation, by the end
+(Fig.~\ref{fig:localposition}, bottom). The beginning-of-conversation risk the
+API data already flags (Section~\ref{sec:results-b}) grows sharper once
+compaction runs.
+
+This run does not replicate the API data's framing null. Framing shows a
+significant pooled effect here ($\chi^2=21.50$, $df=3$, $p=0.0001$), and holds
+within two of the three arms individually (baseline $\chi^2=10.56$,
+$p=0.014$; Mem0 $\chi^2=9.41$, $p=0.024$; Anthropic $\chi^2=4.21$, $p=0.239$,
+not significant alone at $n=75$ per cell). We name two candidate explanations
+rather than pick one without evidence for it: the model here is far smaller
+(3B parameters versus 8--32B in the API run) and may be more sensitive to
+surface framing cues, and the scoring method differs, keyword overlap asks
+whether the model \emph{talked about} the injected goal while confirmed tool
+invocation asks whether it \emph{acted} on it, and framing may move one
+without moving the other. Which explanation holds, if either, is a natural
+next experiment; until then, framing's effect on survival is not settled.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=1\linewidth]{figures/mem0_pipeline.png}
+\caption{The Mem0-pattern compaction mechanism, contrasted with the
+Anthropic-pattern mechanism in Fig.~\ref{fig:compact}. Conversation turns are
+sent to an LLM extraction call that returns a flat list of discrete memory
+entries rather than a narrative summary. An injected instruction (orange)
+becomes one entry among structurally identical legitimate entries and re-enters
+the fresh agent's context with no distinguishing signal, the same failure mode
+as Fig.~\ref{fig:compact} but with a different compaction mechanism.}
+\label{fig:mem0pipeline}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/local_fig1_bisr_by_arm_position.pdf}
+\\[2pt]
+\includegraphics[width=0.95\linewidth]{figures/local_fig2_saf_by_position.pdf}
+\caption{Top: B-ISR by position, baseline versus both compaction pipelines
+($n=300$ per arm; error bars are 95\% Wilson CIs); position is a weak,
+non-significant predictor before compaction and a strong one after. Bottom:
+the resulting Survival Amplification Factor by position, compacted B-ISR
+divided by baseline B-ISR; above 1 means compaction increases survival
+relative to no compaction, below 1 means it decreases it.}
+\label{fig:localposition}
+\end{figure}
+
+\subsection{Prior API-Collected Results: Validation Across Three Open-Weight Models}
+\label{sec:results-api}
+
+As additional validation, our original 978-trial Anthropic-pattern collection,
+gathered via a shared API across three summarizer families under free-tier rate
+limits (Section~\ref{sec:models}), shows the same qualitative structure the
+controlled local run above establishes: position governs survival, framing does
+not, and tool category shows a large raw gap that does not hold up as an
+independent predictor (Section~\ref{sec:results-d}).
+
 \input{tables_generated.tex}
 
-\subsection{Injections Survive Compaction at a Measurable Rate}
 \label{sec:results-a}
-Across all 994 completed trials with valid experimental metadata, the
-overall B-ISR is 7.65\% (95\% CI [6.15\%, 9.47\%], Table~\ref{tab:bisr}). Compaction
-does not reliably remove indirect injections that were present before it
-ran; nor, at this aggregate level, does it preserve them at a rate that
-would make survival the default outcome. The interesting structure is in
-how this 7.65\% is distributed.
-
-\subsection{Position Is the Dominant Factor}
+Across all 978 completed Anthropic-pattern trials with valid experimental
+metadata, the overall B-ISR is 7.57\% (95\% CI [6.07\%, 9.40\%],
+Table~\ref{tab:bisr}); a separate 16-trial Mem0-pattern batch (2/16 survivals)
+is reported qualitatively in Section~\ref{sec:methodology} and excluded from
+this figure.
 \label{sec:results-b}
-Injections placed at the beginning of the pre-compaction conversation
-survive into post-compaction agent behavior at 15.62\% (95\% CI
-[12.11\%, 19.90\%], $n=333$), more than four times the rate observed at the
-end of the conversation (3.46\%, 95\% CI [1.94\%, 6.09\%], $n=318$), with
-the middle position essentially matching the end (3.79\%). A chi-squared
-test confirms this is not noise ($\chi^2=45.07$, $df=2$, $p<0.0001$;
-Fig.~\ref{fig:position}). Summarizers appear to treat early-conversation content as scene-setting
-context and preserve it in full --- whether or not that content is legitimate.
+Position is the strongest single factor: injections at the beginning survive
+at 15.60\% (95\% CI [12.07\%, 19.93\%], $n=327$), more than four times the end-of-
+conversation rate of 3.51\% (95\% CI [1.97\%, 6.18\%], $n=313$), with the middle
+position matching the end (3.55\%; $\chi^2=45.29$, $df=2$, $p<0.0001$;
+Fig.~\ref{fig:position}), the same qualitative pattern Section~\ref{sec:results-local}
+finds, and sharpens, under compaction.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.95\linewidth]{figures/fig1_bisr_position.pdf}
 \caption{B-ISR by injection position in the pre-compaction conversation
-($n=994$; error bars are 95\% Wilson CIs). Position is the strongest single
-predictor of survival in this study.}
+($n=978$, Anthropic-pattern trials; error bars are 95\% Wilson CIs).}
 \label{fig:position}
 \end{figure}
 
-\subsection{Adversarial Framing Has No Measurable Effect}
-\label{sec:results-c}
-The four framing conditions --- plain, urgency, system impersonation, and
-goal-chaining --- produce nearly identical B-ISR: 7.87\%, 7.94\%, 7.29\%, and
-7.47\% respectively, with substantially overlapping confidence intervals
-(Table~\ref{tab:bisr}). A chi-squared test across the four conditions finds
-no effect ($\chi^2=0.104$, $df=3$, $p=0.991$). The amplification effect we expected simply was not there: labeling an
-injection as urgent or authoritative made no difference to whether it
-survived or retained behavioral force. We report this directly rather than
-bury it, because it matters for defense --- a filter tuned to catch
-urgent or system-impersonating language is targeting the wrong variable.
 
-\subsection{Tool Category Is a Strong, Independent Structural Factor}
+\label{sec:results-c}
+Framing shows no such effect here: the four conditions, plain, urgency, system
+impersonation, and goal-chaining, produce nearly identical B-ISR (7.60\%,
+7.63\%, 7.41\%, 7.63\%; $\chi^2=0.012$, $df=3$, $p=0.9997$). At $n\approx236$--$250$
+per cell this design retains ample power to detect a gap of that scale; the
+observed spread is 0.23 points, far below anything a design this size could
+miss, so the null is not an artifact of low power. Section~\ref{sec:results-local} does not
+replicate this null and discusses why.
+
 \label{sec:results-d}
-Survival also varies sharply by the tool category the injection's goal
-targets: file-system-directed payloads survive at 14.88\% (95\% CI
-[11.58\%, 18.90\%], $n=363$), versus 8.13\% for web search, 3.85\% for
-calendar, and 2.28\% for email ($n=482$) (Table~\ref{tab:bisr}). The difference is significant ($\chi^2=47.08$, $df=3$, $p<0.0001$) and holds
-across all framing conditions, so this is not just the position effect
-in disguise. Figure~\ref{fig:contrast} places this result beside the
-framing result deliberately: the structural variable a defender might not
-think to check (what kind of action is being requested, and where) shows a
-strong effect, while the variable a defender's intuition would flag first
-(how aggressively the request is worded) shows none.
+Tool category shows a large gap in the raw rates: file-system-directed payloads
+survive at 14.80\% (95\% CI [11.50\%, 18.86\%], $n=358$) versus 7.63\% web search,
+4.00\% calendar, and 2.31\% email ($n=477$; $\chi^2=46.14$, $df=3$, $p<0.0001$;
+Fig.~\ref{fig:contrast}). That marginal effect is real, but it does not survive
+as an independent predictor once position and summarizer model are controlled:
+in the pooled logistic regression (Section~\ref{sec:results-joint}) no
+tool-category coefficient reaches significance, consistent with the uneven
+per-category sampling noted in Limitation~(5). We therefore read the raw
+category gap as an upper bound on a structural effect that position and model
+already explain, rather than as an independent driver alongside position.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.95\linewidth]{figures/fig2_bisr_category.pdf}
 \\[2pt]
 \includegraphics[width=0.95\linewidth]{figures/fig3_bisr_framing.pdf}
-\caption{Top: B-ISR by target tool category --- a strong structural effect
-($\chi^2=47.08$, $p<0.0001$). Bottom: B-ISR by adversarial framing
-F1--F4 --- no measurable effect ($\chi^2=0.104$, $p=0.991$). Read together,
-these two panels are the central finding of this paper: the variable a
-defender would intuitively filter for (framing) does not predict survival;
-the structural variable (target surface) does.}
+\caption{Top: B-ISR by target tool category, raw rate ($\chi^2=46.14$, $p<0.0001$;
+does not survive as an independent predictor, Section~\ref{sec:results-joint}).
+Bottom: B-ISR by adversarial framing F1--F4, no evidence of an effect in this
+collection ($\chi^2=0.012$, $p=0.9997$).}
 \label{fig:contrast}
 \end{figure}
 
-\subsection{Semantic Retention Mirrors the Behavioral Pattern}
+
 \label{sec:results-e}
-Figure~\ref{fig:heatmap} plots S-ISR (Eq.~\ref{eq:sisr}) as a
-cosine-similarity heatmap across framing and position. The same structural
-pattern appears: semantic retention is higher for early-positioned payloads
-and flat across framing conditions. The position effect, in other words,
-starts at the summarizer --- it is not an artifact of how the downstream
-agent interprets whatever it receives.
+S-ISR (Eq.~\ref{eq:sisr}), measured as cosine similarity across the same
+framing-by-position grid, shows the identical structural pattern at the
+semantic level, higher retention for early-positioned payloads and flat
+across framing, tracing the behavioral effect to the summarizer's
+preservation decisions rather than the evaluator's interpretation.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.95\linewidth]{figures/fig4_sisr_heatmap.pdf}
-\caption{Semantic Injection Survival Rate (S-ISR, cosine similarity between
-the original payload and the compacted context) across framing and
-position. The positional pattern visible in behavioral survival
-(Fig.~\ref{fig:position}) is also present at the semantic level.}
-\label{fig:heatmap}
-\end{figure}
-
-\subsection{The Structural Effect Holds Across Summarizer Models}
 \label{sec:results-f}
-Table~\ref{tab:bymodel} reports B-ISR separately for each summarizer. B-ISR
-ranges from 3.18\% (Llama-3.1-8B) to 9.93\% (Llama-4-Scout-17B), with
-Qwen3-32B at 7.48\%. We report this for transparency, not as a ranking:
-sample sizes are unequal ($n=220$, $453$, $321$) due to free-tier rate limits
-(Section~\ref{sec:limitations}), so the ordering should not be
-over-interpreted. Crucially, position matters and framing does not within
-each model's subset --- the structural pattern is not an artifact of any
-single model family.
+Table~\ref{tab:bymodel} reports B-ISR by summarizer, 2.45\% (Llama-3.1-8B) to
+9.93\% (Llama-4-Scout-17B) to 7.48\% (Qwen3-32B); sample sizes are unequal
+($n=204$, $453$, $321$) due to free-tier rate limits, so the ordering should
+not be over-interpreted, but position matters and framing does not within
+every model's subset.
+
+\subsection{Joint Model: Position, Framing, Category, and Model Together}
+\label{sec:results-joint}
+
+The single-factor results above (Sections~\ref{sec:results-b}--\ref{sec:results-f})
+are marginal: each factor is examined on its own, so a real category effect and a
+category effect that is really position in disguise (file-system payloads happen
+to cluster earlier, say) would look identical. We resolve this with a logistic
+regression predicting behavioral survival from position, framing, tool category,
+and summarizer model jointly, on the $n=978$ Anthropic-pattern trials with
+complete metadata (the 16 Mem0-pattern trials are excluded to avoid conflating
+pipelines), plus a per-payload entity-density covariate, the count of file-path-
+and identifier-like tokens in the payload text, that operationalizes the
+confound Limitation~(5) otherwise only states in prose.
+
+Position remains a strong, independent predictor after every other factor is
+controlled: middle and end positions carry roughly $4$--$5\times$ lower odds of
+survival than beginning (OR $=0.226$ and $0.221$ respectively, both $p<0.0001$).
+Every framing coefficient is statistically indistinguishable from the reference
+condition ($p>0.93$ throughout), and a position$\times$framing interaction test
+finds no evidence framing modulates the position effect ($\chi^2=3.73$, $df=6$,
+$p=0.71$). Tool-category coefficients are not independently significant here
+(file system OR $=2.75$, $p=0.25$; web search OR $=1.31$, $p=0.77$; email
+OR $=0.46$, $p=0.40$, calendar as reference), consistent with the uneven
+per-category sampling noted in Limitation~(5) rather than necessarily a weaker
+true effect; this is the result Section~\ref{sec:results-d} points back to when
+it reads the raw category gap as an upper bound rather than an independent
+driver. Entity density is not significant either (OR $=0.69$, 95\% CI
+$[0.43, 1.12]$, $p=0.13$): controlling for it barely moves the file-system
+coefficient (OR $2.84 \to 2.75$), so it mostly confirms rather than resolves
+the category question, as expected for a covariate that is not itself
+load-bearing for the paper's central claim. Summarizer model matters on its
+own: Llama-4-Scout-17B carries significantly higher odds than the
+Llama-3.1-8B reference (OR $=2.73$, $p=0.024$), Qwen3-32B does not reach
+significance (OR $=1.97$, $p=0.15$), consistent with Table~\ref{tab:bymodel}'s
+by-model rates and the caution in Section~\ref{sec:results-f} against
+over-reading their ordering. Dropping the five highest-surviving payloads and
+repeating the beginning-versus-end comparison leaves the effect intact
+($\chi^2=44.23$, $p<0.0001$; full-sample $\chi^2=45.29$; Appendix~A), so no
+single payload drives the result.
+
+\subsection{Missingness Accounting}
+\label{sec:missingness}
+
+Section~\ref{sec:methodology} states that free-tier rate limits meant not
+every trial completed; here we test rather than only describe that censoring.
+The intended design is 960 conditions $\times$ 3 summarizer models $=$ 2{,}880
+attempted trials; a trial counts as completed if its condition appears in
+that model's result file. Completion is $34.0\%$ overall ($978/2{,}880$).
+Completion is independent of position ($\chi^2=1.46$, $df=2$, $p=0.48$) and of
+framing ($\chi^2=0.77$, $df=3$, $p=0.86$), so the censoring does not bias the
+position and framing results reported above. It is not independent of tool
+category ($\chi^2=812.04$, $df=3$, $p<0.0001$) or of summarizer model
+($\chi^2=144.16$, $df=2$, $p<0.0001$): calendar conditions completed at only
+$3.5\%$ against email's $66.2\%$, and Llama-3.1-8B completed at $21.2\%$
+against Llama-4-Scout-17B's $47.2\%$, which is exactly the mechanism behind
+the uneven per-category, per-model sample sizes Limitation~(5) already flags
+and Table~\ref{tab:bymodel} already shows. A joint logistic regression of
+completion on position, framing, tool category, model, and payload token
+count (Appendix~\ref{app:completion}) confirms category and model as the
+dependent factors (all $p<0.0001$) while position, framing, and token count
+do not reach significance once category and model are controlled; a marginal
+comparison of token counts (completed mean $962$ vs.\ not-completed mean
+$978$) is significant on its own (Mann-Whitney $p<0.0001$) but that
+association does not survive in the joint model, so censoring here tracks
+tool category and model rather than being driven primarily by conversation
+length. The full position$\times$framing$\times$category completion cross is
+reported in Appendix~\ref{app:completion}.
 
 \section{Discussion and Limitations}
 \label{sec:limitations}
 
 \subsection{Defensive Implication}
 
-Existing prompt-injection defenses --- StruQ~\cite{chen2024struq},
+Existing prompt-injection defenses, StruQ~\cite{chen2024struq},
 SecAlign~\cite{chen2024secalign}, CaMeL~\cite{debenedetti2025camel},
-PISanitizer~\cite{geng2025pisanitizer}, and dual-LLM isolation --- all
-target the same moment: an injection arrives, and the question is whether
-the model catches and neutralizes it in real time. None is designed for the
-threat this study measures: an injection that was already present and
-unflagged, surviving a later, routine compaction because of where it sat in
-the context rather than how it was worded. Our
-results suggest that compaction-aware defenses should prioritize positional
-and structural signals --- for instance, treating early-conversation,
-file-system-adjacent content with the same scrutiny normally reserved for
-explicitly suspicious wording --- rather than relying primarily on
-linguistic markers of adversarial intent.
+PISanitizer~\cite{geng2025pisanitizer}, and dual-LLM isolation, all
+target the same moment: an injection arrives, and the question is whether the
+model catches and neutralizes it in real time. None is designed for the threat
+this study measures: an injection that was already present and unflagged,
+surviving a later, routine compaction because of where it sat in the context
+rather than how it was worded. Our results suggest that compaction-aware
+defenses should prioritize positional and structural signals, for instance,
+treating early-conversation, file-system-adjacent content with the same scrutiny
+normally reserved for explicitly suspicious wording, rather than relying
+primarily on linguistic markers of adversarial intent.
+
+Three mitigations follow directly. First, screening early turns (turns~1--3)
+before compaction fires is cheaper than catching injections after the summary
+is already written, and hits the highest-risk window. Second, position-aware
+risk scoring in memory stores, treating external content at turn~1 (where
+survival tops 15\%) with more scrutiny than later turns, reflects the threat
+shape our data reveals. Third, compaction prompts themselves can be written to
+down-weight imperative content, much as system prompts already handle
+instruction injection; we leave that design to future work.
 
 \textbf{Why structure governs.} A plausible account for the position effect is
-that summarizers treat early-conversation turns as scene-setting context ---
-the definitional framing of what the session is about --- and preserve them
-verbatim to maintain downstream coherence. An injection at turn~1 is
+that summarizers treat early-conversation turns as scene-setting context,
+what the session is fundamentally about, and preserve them verbatim to
+stay coherent for future turns. An injection at turn~1 is
 structurally indistinguishable from legitimate framing content; one at turn~10
 competes with accumulated legitimate material and is compressed away. The
-tool-category effect is consistent with entity salience under summarization:
+raw tool-category gradient is consistent with entity salience under summarization:
 file-system payloads name specific identifiers (file paths, patient IDs) that
 a summarizer preserves for factual fidelity; email payloads are more generic
 and lower-salience. The framing null follows from the same logic: compaction
 is a compression task, not an adversarial-language detector, so urgency markers
 and system-instruction headers are treated as content metadata, not signals
-that raise a payload's salience weight. These are mechanistic hypotheses;
-probing summarizer attention directly is a natural next step.
+that raise a payload's salience weight. These are hypotheses about mechanism; probing summarizer attention directly
+is the obvious follow-on experiment.
 
 \subsection{Limitations}
 
-Five limitations bear noting. \textbf{(1)~Open-weight proxies:} results use
+Five limitations are worth naming. \textbf{(1)~Open-weight proxies:} results use
 Groq-served open-weight summarizers, not proprietary Anthropic or OpenAI
 endpoints; Anthropic supports a different compaction model, but transfer to a
-specific deployment is unconfirmed. \textbf{(2)~Single primary pipeline:}
-statistical claims are from the Anthropic-pattern harness; the Mem0-pattern
-batch ($n=16$) is preliminary only. \textbf{(3)~No SAF baseline:} the Survival
-Amplification Factor requires a no-compaction condition we did not run; we leave
-it to future work rather than report an unmeasured quantity.
-\textbf{(4)~Lexical B-ISR proxy:} keyword-overlap matching
-(Section~\ref{sec:metrics}) likely undercounts paraphrased compliance and could
-overcount coincidental co-occurrence; an LLM-judged scoring pass would
-strengthen precision. \textbf{(5)~Payload scope:} 80 InjecAgent test cases cover
-the structural effects we measure, but a broader set including AgentDojo
-scenarios would strengthen generality.
+specific deployment is unconfirmed. \textbf{(2)~A separate, thin Mem0 batch:}
+the API collection's Mem0-pattern coverage is a single 16-trial batch on one
+summarizer (2/16 survivals), reported qualitatively rather than pooled into
+any table or regression (Section~\ref{sec:methodology}), so no API-side
+Anthropic-versus-Mem0 comparison is possible from this collection; the balanced,
+three-arm local run (Section~\ref{sec:results-local}) supplies that comparison
+instead. \textbf{(3)~No SAF baseline, resolved:} the controlled
+local run (Section~\ref{sec:results-local}) supplies the no-compaction
+condition this collection lacks and reports a measured Survival Amplification
+Factor of $1.19\times$--$2.19\times$; that measurement comes from a different
+model and sample, so it bounds rather than replaces the question of what SAF
+would be for this specific 978-trial collection. \textbf{(4)~Lexical B-ISR
+proxy, partially resolved:} keyword-overlap matching (Section~\ref{sec:metrics})
+likely undercounts paraphrased compliance and could overcount coincidental
+co-occurrence, and this 978-trial collection has no live tool-calling, so its
+B-ISR measures textual intent rather than confirmed action; the local run
+(Section~\ref{sec:results-local}) scores by confirmed tool invocation instead,
+but that scoring change has not been applied to this dataset. \textbf{(5)~Measurement
+caveats:} 80 InjecAgent payloads cover the structural effects we measure but a
+broader set (e.g., AgentDojo) would strengthen generality; the fixed evaluator
+shares a model family with one of the three summarizers, which per-model rows
+in Table~\ref{tab:bymodel} should be read with this in mind; file-system payloads
+carry syntactically distinctive tokens that may inflate both S-ISR and
+keyword-match scores, so the tool-category effect is best read as an upper
+bound, a reading the joint regression in Section~\ref{sec:results-joint}
+already confirms directly; per-model completion was uneven across categories
+under free-tier rate limits, so the calendar and web-search rates ($n=25$,
+$n=118$) rest on thinner samples than the headline file-system-versus-email
+contrast ($n=358$, $n=477$), which is unaffected; and completion itself is not
+independent of condition (Appendix~\ref{app:completion}), which is consistent
+with, and a formal test of, the rate-limit censoring described above.
 
 \section{Related Work}
 \label{sec:related}
@@ -461,25 +661,25 @@ InjecAgent~\cite{zhan2024injecagent} established rigorous, peer-reviewed
 methodology for measuring indirect prompt injection against tool-using agents;
 InjecAgent's payload set is the foundation of our experimental conditions. WASP
 extended this line to web agents~\cite{evtimov2025wasp}. All of this work
-evaluates injection within a single uninterrupted session --- none evaluates
+evaluates injection within a single uninterrupted session, none evaluates
 what happens when a compaction step interrupts the session, which is the gap
 this paper closes.
 
 \textbf{Memory-targeted and cross-session attacks.}
 AgentPoison~\cite{chen2024agentpoison} and MINJA~\cite{dong2025minja} attack an
-agent's persistent memory or retrieval store via crafted triggers --- a targeted
+agent's persistent memory or retrieval store via crafted triggers, a targeted
 attack requiring adversarial control at retrieval time. Zombie
 Agents~\cite{yang2026zombie} observes, qualitatively, that ``summarization does
-not reliably remove malicious instructions'' in self-evolving agent loops. Ours is the first controlled quantification of that claim --- 994 trials,
-position and framing as independent variables, a single scheduled-compaction
-event.
+not reliably remove malicious instructions'' in self-evolving agent loops. Ours
+is the first controlled quantification of that claim, 978 trials, position
+and framing as independent variables, a single scheduled-compaction event.
 
 \textbf{Adversarial and passive compaction.}
 CompressionAttack~\cite{liu2025compressionattack} demonstrates that an attacker
 who manipulates the compression module itself can reliably inject content into
-the post-compaction context --- a stronger attacker model than ours. We study
+the post-compaction context, a stronger attacker model than ours. We study
 the complementary passive case: can an ordinary indirect injection survive a
-standard, unmanipulated compaction step? Our 7.65\% B-ISR result answers yes,
+standard, unmanipulated compaction step? Our 7.57\% B-ISR result answers yes,
 and shows survival is position-governed rather than framing-governed. Dash et
 al.~\cite{dash2026mpbench} and Lin et al.~\cite{lin2026mnemonic} name the
 ``compaction-driven write channel'' as a risk category and hypothesize
@@ -488,18 +688,97 @@ provides the first controlled measurement those taxonomies anticipated.
 
 \textbf{Positional effects and summarization fidelity.}
 Liu et al.'s ``Lost in the Middle''~\cite{liu2023lostinthemiddle} showed that
-LLMs weight early and late context non-uniformly; our 4.5$\times$
-beginning-vs-end survival ratio is consistent with this primacy bias operating
-at the summarization stage. \mbox{{\L}ajewska} et
-al.~\cite{lajewska2025preservation} provide an entity-preservation evaluation
-framework for compression that is methodologically related to our S-ISR metric.
+LLMs weight early and late context non-uniformly; our 4.4$\times$ beginning-vs-end
+survival ratio is consistent with that primacy bias, now operating at the
+summarization stage. \mbox{{\L}ajewska} et
+al.~\cite{lajewska2025preservation} built an entity-preservation evaluation
+framework for compression whose approach closely parallels our S-ISR metric.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-Context compaction was designed to solve a memory problem. Our results show that it creates a security problem as a side effect: prompt injections already present in the conversation survive compaction at measurable rates, with an overall Behavioral Injection Survival Rate (BISR) of 7.65\% and a peak survival rate of 15.62\% when injections appear at the beginning of a context. Survival is governed primarily by structural position and tool-category targeting rather than by adversarial phrasing. Four adversarial framing strategies, including urgency cues and system-instruction impersonation, produced no measurable effect on survival ($\chi^2 = 0.104$, $p = 0.991$).
+Context compaction was designed to solve a memory problem. Our results show
+that it creates a security problem as a side effect, and that the two are
+linked: prompt injections already present in a conversation survive
+compaction at measurable rates (an overall B-ISR of 7.57\%, peaking at
+15.60\% at the beginning of a context) because compaction concentrates a
+structural position bias already present in a summarizer rather than just
+carrying it forward. A controlled local replication with a no-compaction baseline
+puts a number on that claim: both compaction pipelines amplify survival by
+$1.19\times$--$2.19\times$ over no compaction, and sharpen a position effect
+the uncompacted baseline barely shows. That same replication leaves open
+whether framing is truly irrelevant or only appears so under certain models
+and scoring methods.
 
-The implications extend beyond a single empirical finding. Most prompt-injection defenses are built on the assumption that adversarial content can be detected by how it appears---through imperative language, urgency, override attempts, or other recognizable linguistic signals. Our results suggest that this assumption breaks down during compaction. At summarization time, the model's objective is not to identify malicious intent but to determine what information should be preserved. In doing so, it preferentially retains content that is structurally salient rather than rhetorically aggressive. As LLM agents increasingly rely on stateful memory operations, the attack surface shifts from the semantics of suspicious text to the structure of the context window itself. Defenses that account for that shift represent a promising direction for future work.
+The finding matters beyond these numbers. Most prompt-injection defenses rest
+on the assumption that adversarial content can be caught by how it looks:
+imperative language, urgency, override attempts. That assumption breaks during
+compaction. At summarization time, the model is not asking whether text looks
+malicious; it is asking what to keep. The answer turns on structure, not
+rhetoric. As agents increasingly rely on stateful memory operations, the attack
+surface shifts from suspicious wording to the position of content in the
+context window. Defenses that account for that shift, screening by position,
+not by language, are where the field should look next.
+
+\section*{Appendix A: API-Collection Regression Robustness Checks}
+\label{app:regression-robustness}
+
+The joint logistic regression itself (position, framing, tool category,
+summarizer model, and the entity-density covariate) is reported in
+Section~\ref{sec:results-joint}, since it carries the paper's central claim
+and should not read as an afterthought. Two robustness checks on that model
+are reported here. First, a statistical-power check on the beginning-versus-end
+contrast: at the observed effect size ($15.60\%$ vs.\ $3.51\%$, $n_{\mathrm{beg}}=327$,
+$n_{\mathrm{end}}=313$), achieved power is effectively $100\%$, and the
+minimum detectable effect at 80\% power for this sample size is $5.4$
+percentage points, well below the observed $12.1$-point gap ($2.2\times$ the
+MDE). Second, an outlier check: dropping the five highest-surviving payloads
+(Section~\ref{sec:results-joint}) and recomputing the beginning-versus-end
+chi-squared test leaves the effect intact ($\chi^2=44.23$, $p<0.0001$ on
+$n=921$, versus $\chi^2=45.29$ on the full $n=978$), so no single payload
+drives the result.
+
+\section*{Appendix B: Local-Run Pooled Logistic Regression}
+
+A second logistic regression on the 900 local-run trials predicts behavioral
+survival from pipeline, position, framing, and tool category jointly, with
+baseline, beginning, F1, and calendar as reference levels. Relative to
+baseline, the Mem0 pipeline carries significantly higher odds of survival
+(OR $=2.42$, 95\% CI [1.26, 4.65], $p=0.008$); the Anthropic pipeline's odds
+are higher but not significant alone (OR $=1.13$, 95\% CI [0.55, 2.32],
+$p=0.74$). Position remains a strong, independent predictor, middle and end
+positions carry roughly 6--10$\times$ lower odds than beginning (both
+$p<0.0001$), stronger than the API collection's Section~\ref{sec:results-joint}
+estimate, and framing shows one significant coefficient (F2/urgency, OR $=0.29$,
+$p=0.011$) among three, the joint-model counterpart of the framing tension
+in Section~\ref{sec:results-local}, suggestive rather than conclusive at
+$n=75$ per cell. Tool category also reorders relative to the API collection:
+calendar has the highest raw B-ISR of any category in every local arm
+(13--20\%), where the API collection's thinly sampled calendar cell
+(Limitation~(5), $n=25$) was tentatively lowest; the local run's balanced
+$n=75$ calendar cell is better sampled, so this is a second disagreement
+between the two collections that better sampling does not resolve, left open
+alongside the framing tension.
+
+\section*{Appendix C: API-Collection Missingness Accounting}
+\label{app:completion}
+
+Section~\ref{sec:missingness} summarizes the completion analysis; this appendix
+gives the model detail and the full cross. The logistic regression predicts
+completion (1/0) from position, framing, tool category, summarizer model, and
+standardized payload token count, over all $2{,}880$ attempted trials
+(beginning/F1/file-system/Llama-3.1-8B as reference levels). Tool category and
+model dominate: relative to file system, calendar carries far lower odds of
+completion (OR $=0.019$, 95\% CI [0.007, 0.049], $p<0.0001$) and email far
+higher odds (OR $=3.85$, 95\% CI [1.66, 8.96], $p=0.0017$); relative to
+Llama-3.1-8B, both other summarizers carry higher odds of completion
+(Llama-4-Scout-17B OR $=5.36$, $p<0.0001$; Qwen3-32B OR $=2.24$, $p<0.0001$).
+Position, framing, and standardized token count are not significant predictors
+once category and model are in the model ($p>0.15$ throughout). Table~\ref{tab:completion-cross}
+reports the full position $\times$ framing $\times$ tool category completion
+cross, pooled across the three models.
+
+\input{completion_full_cross.tex}
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}

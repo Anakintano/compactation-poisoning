@@ -24,3 +24,6 @@ paper/*.out
 paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz
+
+# Local GPU run server log
+local_gpu_run/vllm_server.log

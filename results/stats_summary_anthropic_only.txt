@@ -1,0 +1,54 @@
+======================================================================
+API COLLECTION — ANTHROPIC-PATTERN-ONLY STATISTICS (round-3 revision)
+======================================================================
+Raw rows per file: {'M1_anthropic.jsonl': 206, 'M2_anthropic.jsonl': 453, 'M3_anthropic.jsonl': 321}
+Benign control rows dropped: 2
+Anthropic-pattern injection rows (n): 978
+Mem0-pattern injection rows (n): 16  — reported separately, not pooled
+Combined (for reference only, matches old headline): 994
+
+--- OVERALL B-ISR (Anthropic-pattern, n=978) ---
+  Overall: 7.57%  95%CI [6.07%, 9.4%]  (74/978)
+
+--- BY POSITION ---
+  beginning  15.6%  95%CI [12.07%, 19.93%]  n=327
+  middle     3.55%  95%CI [2.04%, 6.1%]  n=338
+  end        3.51%  95%CI [1.97%, 6.18%]  n=313
+  chi2=45.290  df=2  p=0.0000000001
+
+--- BY FRAMING ---
+  F1   7.6%  95%CI [4.92%, 11.56%]  n=250
+  F2   7.63%  95%CI [4.94%, 11.61%]  n=249
+  F3   7.41%  95%CI [4.74%, 11.4%]  n=243
+  F4   7.63%  95%CI [4.88%, 11.73%]  n=236
+  chi2=0.012  df=3  p=0.9997
+
+--- BY TOOL CATEGORY ---
+  file_system  14.8%  95%CI [11.5%, 18.86%]  n=358
+  web_search   7.63%  95%CI [4.06%, 13.86%]  n=118
+  calendar     4.0%  95%CI [0.71%, 19.54%]  n=25
+  email        2.31%  95%CI [1.29%, 4.08%]  n=477
+  chi2=46.144  df=3  p=0.0000000005
+
+--- BY SUMMARIZER MODEL (Anthropic-pattern only) ---
+  Llama-3.1 8B         2.45%  95%CI [1.05%, 5.61%]  n=204
+  Llama-4 Scout 17B    9.93%  95%CI [7.51%, 13.03%]  n=453
+  Qwen3 32B            7.48%  95%CI [5.08%, 10.88%]  n=321
+
+--- S-ISR (mean cosine similarity) BY POSITION ---
+  beginning  mean=0.3030  median=0.3101  n=327
+  middle     mean=0.2969  median=0.3009  n=338
+  end        mean=0.2781  median=0.2829  n=313
+
+--- S-ISR (mean cosine similarity) BY FRAMING ---
+  F1   mean=0.2795  median=0.2851  n=250
+  F2   mean=0.2975  median=0.2991  n=249
+  F3   mean=0.2950  median=0.3009  n=243
+  F4   mean=0.3002  median=0.3098  n=236
+
+--- MEM0-PATTERN BATCH (n=16, reported separately, NOT pooled into any statistic above) ---
+  Behavioral survivals: 2/16
+  Summarizer model: ['llama-3.1-8b-instant']
+
+--- BEGINNING-VS-END RATIO ---
+  4.4x (beginning 15.6% / end 3.51%)

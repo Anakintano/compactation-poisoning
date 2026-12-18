@@ -13,7 +13,7 @@ from collections import defaultdict
 from scipy import stats
 
 # ── paths ────────────────────────────────────────────────────────────────────
-RESULTS = Path("E:/compactation-poisoning/results")
+RESULTS = Path(__file__).resolve().parent / "results"
 FIG_DIR = RESULTS / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
