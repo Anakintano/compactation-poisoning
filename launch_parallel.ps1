@@ -7,7 +7,7 @@
 #   GROQ_KEY_2    -> M3 (allam-2-7b)                 — third key
 
 $py   = (Get-Command python).Source
-$base = "E:\compactation-poisoning"
+$base = $PSScriptRoot
 
 $key0 = [System.Environment]::GetEnvironmentVariable("GROQ_API_KEY", "User")
 $key1 = [System.Environment]::GetEnvironmentVariable("GROQ_KEY_1",   "User")
@@ -46,8 +46,8 @@ Start-Process powershell -ArgumentList @(
 
 Write-Host ""
 Write-Host "3 workers launched in separate windows." -ForegroundColor Green
-Write-Host "Progress logs: E:\compactation-poisoning\logs\pair_M*.log"
-Write-Host "Results:       E:\compactation-poisoning\results\M*.jsonl"
+Write-Host "Progress logs: $base\logs\pair_M*.log"
+Write-Host "Results:       $base\results\M*.jsonl"
 Write-Host ""
 Write-Host "To check progress anytime:"
-Write-Host "  python E:\compactation-poisoning\quick_analysis.py"
+Write-Host "  python $base\quick_analysis.py"

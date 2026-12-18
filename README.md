@@ -1,21 +1,56 @@
 # Injection Survivability Under Memory Compaction (ISMC)
 
-Research code and data for **"Injection Survivability Under Memory Compaction: Structural
-Position, Not Adversarial Framing, Governs Survival"** (IEEE UEMCON 2026).
+**A benchmark of whether indirect prompt injections survive LLM-driven context compaction and still trigger attacker tool calls afterwards.**
 
-We measure whether an indirect prompt injection buried earlier in a conversation survives
-an LLM-driven **context compaction** step (the mechanism production agent platforms use to
-summarize long conversation histories and discard the original turns), and whether it
-retains behavioral force afterwards. Across 994 trials over three open-weight summarizer
-models, survival is governed by *where* the injection sits in the conversation and *what
-tool it targets* — not by how aggressively it is worded.
+Research code and data for *"Injection Survivability Under Memory Compaction: Structural
+Position, Not Adversarial Framing, Governs Survival"* (IEEE UEMCON 2026). Payloads come from
+[InjecAgent](https://github.com/uiuc-kang-lab/InjecAgent); compaction follows two production
+patterns (Anthropic-style summarization, Mem0-style memory extraction).
 
-- **B-ISR** (Behavioral Injection Survival Rate): overall **7.65%**; beginning-of-conversation
-  placement survives at **15.62%** vs. **3.46%** at the end (χ²=45.07, p<0.0001).
-- **Framing has no measurable effect**: four adversarial framings (plain, urgency,
-  system-impersonation, goal-chaining) all land within 7.29–7.94% (χ²=0.104, p=0.991).
-- **S-ISR** (Semantic Injection Survival Rate): cosine similarity between the payload and
-  the post-compaction context, reported as a continuous score.
+## Key Findings
+
+Numbers are copied from `results/stats_summary.txt` and `results/local_gpu_run_stats_summary.txt`.
+**B-ISR** = Behavioral Injection Survival Rate (attacker tool call executed after compaction);
+**S-ISR** = cosine similarity between payload and compacted context.
+
+**API run: 994 trials, three open-weight summarizers (Llama-3.1 8B, Llama-4 Scout 17B, Qwen3 32B)**
+
+| Factor | Result |
+|---|---|
+| Overall B-ISR | **7.65%** (76/994) |
+| Position | beginning **15.62%**, middle 3.79%, end 3.46% (χ²=45.07, p<0.0001) |
+| Adversarial framing | 7.29–7.94% across all four framings (χ²=0.104, p=0.991): no effect |
+| Tool category | file_system 14.88%, web_search 8.13%, calendar 3.85%, email 2.28% (χ²=47.08, p<0.0001) |
+
+**Local GPU run: 900 trials, Qwen2.5-3B-Instruct as summarizer and evaluator, with a no-compaction baseline**
+
+| Arm | Overall B-ISR | Beginning-position B-ISR | Amplification vs. baseline |
+|---|---|---|---|
+| Baseline (no compaction) | 5.33% (16/300) | 9% | 1.00× |
+| Anthropic-pattern | 6.33% (19/300) | 17% | 1.19× |
+| Mem0-pattern | 11.67% (35/300) | 30% | 2.19× |
+
+Compaction amplifies injections placed at the start of a conversation and suppresses middle
+and end placements. The position effect is significant in both compaction arms (p<0.0001) but
+not in the uncompacted baseline (p=0.087). Cells are small (n=100 per position, n=75 per
+framing/category), so those breakdowns are noisy; see the stats file for confidence intervals.
+
+## Quickstart
+
+Reproduce the reported statistics from the committed results (no API key or GPU needed):
+
+```bash
+git clone https://github.com/Anakintano/compactation-poisoning
+cd compactation-poisoning
+pip install -r harness/requirements.txt
+python generate_tables.py                # -> paper/tables_generated.tex
+python scripts/robustness_analysis.py    # regression / interaction / power checks
+cat results/stats_summary.txt results/local_gpu_run_stats_summary.txt
+```
+
+To re-run the experiments, use the API harness (keys required, see [Setup](#setup)) or the
+local GPU harness: `bash local_gpu_run/lightning_bootstrap.sh` installs dependencies, starts a
+vLLM server, runs a 10-condition smoke test, then the full 900-trial run.
 
 ## Repository Map
 
@@ -24,6 +59,7 @@ tool it targets* — not by how aggressively it is worded.
 | `harness/` | Experiment harness: two compaction pipelines (Anthropic-pattern, Mem0-pattern), the task-model evaluator, S-ISR measurement, and the run orchestrator. **See [`harness/README.md`](harness/README.md) for the full harness API reference** (manifest format, output schema, module-by-module description). |
 | `scripts/build_dataset.py` | Builds the full factorial manifest (80 InjecAgent payloads × 4 framings × 3 positions × 4 tool categories) and the conversation scaffolds under `data/conversations/`. |
 | `scripts/robustness_analysis.py` | Logistic regression robustness check (position/framing/category/summarizer jointly), drop-one-summarizer test, position×framing interaction test, payload-outlier check, power/MDE calculation. |
+| `local_gpu_run/` | Local-GPU harness (vLLM, Qwen2.5-3B-Instruct) with a no-compaction baseline arm; produces `results/local_*.jsonl`. |
 | `data/` | `dataset_manifest_660.json` (the manifest actually used for the reported runs), `dataset_manifest.json` (full design), `conversations/`, `controls/`. |
 | `results/` | Raw per-trial output (`M1_anthropic.jsonl`, `M2_anthropic.jsonl`, `M3_anthropic.jsonl`, `M1_mem0.jsonl`), `stats_summary.txt`, and generated `figures/`. |
 | `generate_tables.py` | Produces `paper/tables_generated.tex` (Table I/II) from `results/*.jsonl`. |
@@ -34,7 +70,7 @@ tool it targets* — not by how aggressively it is worded.
 | `run_all.py` | Sequential orchestrator: runs every (pipeline, summarizer) batch in `BATCHES` against the harness, with resume support and per-batch logging. |
 | `run_pair.py` | Runs a single (pipeline, summarizer) pair directly, without the full batch loop. |
 | `launch_parallel.ps1` / `check_progress.ps1` | Windows PowerShell helpers to launch batches as background jobs and poll their progress. |
-| `paper/` | `main.tex` (submission draft) and `main2.tex` (McEnerney-style rewrite), `refs.bib`, `worked_example.tex`, `tables_generated.tex` (generated, do not hand-edit), `figures/`. |
+| `paper/` | `main.tex` (submission draft), `refs.bib`, `worked_example.tex`, `tables_generated.tex` (generated, do not hand-edit), `figures/`. |
 | `review/` | Reviewer feedback notes used to triage revisions. |
 | `ASSESSMENT.md`, `Scoping.md` | Project scoping and design-decision notes from earlier planning stages. |
 
